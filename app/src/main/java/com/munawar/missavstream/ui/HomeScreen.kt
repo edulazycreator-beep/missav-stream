@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.munawar.missavstream.data.UiState
 import com.munawar.missavstream.data.VideoItem
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 private val TABS = listOf(
     "Baru" to "/en/new",
@@ -65,12 +66,12 @@ fun HomeScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
     LaunchedEffect(tab) { vm.loadList(TABS[tab].second) }
 
     LaunchedEffect(gridState) {
-        snapshotFlow {
-            val info = gridState.layoutInfo
-            Pair(info.visibleItemsInfo.lastOrNull()?.index ?: 0, info.totalItemsCount)
-        }.collect { pair ->
-            if (pair.second > 0 && pair.first >= pair.second - 4) vm.loadMore()
-        }
+        snapshotFlow { gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }
+            .distinctUntilChanged()
+            .collect { last ->
+                val total = gridState.layoutInfo.totalItemsCount
+                if (total > 0 && last >= total - 4) vm.loadMore()
+            }
     }
 
     Column(

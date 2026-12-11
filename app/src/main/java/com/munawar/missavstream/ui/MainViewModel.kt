@@ -13,6 +13,7 @@ import com.munawar.missavstream.data.MissavClient
 import com.munawar.missavstream.data.UiState
 import com.munawar.missavstream.data.VideoDetail
 import com.munawar.missavstream.data.VideoItem
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,27 +39,43 @@ class MainViewModel(app: Application) : ViewModel() {
     var page = 1
         private set
     private var currentPath = ""
+    private var listJob: Job? = null
+    private var loadingMore = false
+    private var endReached = false
 
     fun loadList(path: String, reset: Boolean = true) {
         if (reset) {
+            listJob?.cancel()
             page = 1
             currentPath = path
+            loadingMore = false
+            endReached = false
             _list.value = UiState.Loading
         }
-        viewModelScope.launch {
+        listJob = viewModelScope.launch {
             val p = if (page > 1) "$path?page=$page" else path
             val items = runCatching { client.list(p) }.getOrElse { emptyList() }
-            if (items.isEmpty() && page == 1) {
-                _list.value = UiState.Error("Gagal memuat. Periksa koneksi lalu coba lagi.")
+            if (items.isEmpty()) {
+                if (page == 1) {
+                    _list.value = UiState.Error("Gagal memuat. Periksa koneksi lalu coba lagi.")
+                } else {
+                    // Halaman terakhir sudah habis: jangan minta lagi.
+                    endReached = true
+                    page -= 1
+                }
             } else {
                 val prev = (_list.value as? UiState.Ready)?.data.orEmpty()
                 _list.value = UiState.Ready(if (reset) items else prev + items)
             }
+            loadingMore = false
         }
     }
 
+    /** Dipanggil dari scroll; aman dipanggil berulang kali. */
     fun loadMore() {
-        if (currentPath.isBlank()) return
+        if (currentPath.isBlank() || loadingMore || endReached) return
+        if (_list.value !is UiState.Ready) return
+        loadingMore = true
         page += 1
         loadList(currentPath, reset = false)
     }
