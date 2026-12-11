@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -34,6 +34,29 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.munawar.missavstream.data.MissavClient
 import com.munawar.missavstream.data.UiState
+import okhttp3.OkHttpClient
+
+/**
+ * Cloudflare di c.surrit.com memblokir TLS fingerprint non-browser
+ * (curl/HttpURLConnection -> 403). OkHttp lolos, jadi semua permintaan
+ * media wajib lewat OkHttp + header Referer missav.ws.
+ */
+@OptIn(UnstableApi::class)
+private fun dataSourceFactory(): OkHttpDataSource.Factory {
+    val client = OkHttpClient.Builder()
+        .followRedirects(true)
+        .followSslRedirects(true)
+        .build()
+    return OkHttpDataSource.Factory(client)
+        .setDefaultRequestProperties(
+            mapOf(
+                "Referer" to MissavClient.REFERER,
+                "Origin" to "https://missav.ws",
+                "User-Agent" to MissavClient.UA
+            )
+        )
+        .setUserAgent(MissavClient.UA)
+}
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -45,17 +68,8 @@ fun PlayerScreen(vm: MainViewModel, id: String, onBack: () -> Unit) {
     val url = (state as? UiState.Ready)?.data?.streamUrl
 
     val player = remember {
-        val headers = mapOf(
-            "Referer" to MissavClient.REFERER,
-            "User-Agent" to MissavClient.UA,
-            "Origin" to "https://missav.ws"
-        )
-        val http = DefaultHttpDataSource.Factory()
-            .setDefaultRequestProperties(headers)
-            .setAllowCrossProtocolRedirects(true)
-            .setUserAgent(MissavClient.UA)
         ExoPlayer.Builder(context)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(http))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory()))
             .build()
     }
 
@@ -65,16 +79,8 @@ fun PlayerScreen(vm: MainViewModel, id: String, onBack: () -> Unit) {
 
     LaunchedEffect(url) {
         val u = url ?: return@LaunchedEffect
-        val src = HlsMediaSource.Factory(
-            DefaultHttpDataSource.Factory()
-                .setDefaultRequestProperties(
-                    mapOf(
-                        "Referer" to MissavClient.REFERER,
-                        "User-Agent" to MissavClient.UA
-                    )
-                )
-                .setAllowCrossProtocolRedirects(true)
-        ).createMediaSource(MediaItem.fromUri(u))
+        val src = HlsMediaSource.Factory(dataSourceFactory())
+            .createMediaSource(MediaItem.fromUri(u))
         player.setMediaSource(src)
         player.prepare()
         player.playWhenReady = true

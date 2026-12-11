@@ -189,8 +189,22 @@ class MissavClient(private val context: Context) {
         val plain = Regex("https://[a-z0-9.]*surrit\\.com/[^\"'\\\\ ]+?\\.m3u8").find(html)?.value
         if (plain != null) return plain
 
-        val start = html.indexOf("eval(function(p,a,c,k,e,d)")
-        if (start < 0) return null
+        var from = 0
+        while (true) {
+            val start = html.indexOf("eval(function(p,a,c,k,e,d)", from)
+            if (start < 0) return null
+            from = start + 10
+            val decoded = unpack(html, start) ?: continue
+            val found = Regex("https://[a-z0-9.]*surrit\\.com/[^\"'\\\\ ]+?\\.m3u8").find(decoded)?.value
+                ?: continue
+            // Utamakan master playlist (adaptif) bila ada.
+            return Regex("https://[a-z0-9.]*surrit\\.com/[0-9a-f-]{36}/playlist\\.m3u8")
+                .find(decoded)?.value ?: found
+        }
+    }
+
+    /** Buka satu blok eval-packer; null bila strukturnya tidak sesuai. */
+    private fun unpack(html: String, start: Int): String? {
         val payloadStart = html.indexOf("}('", start)
         if (payloadStart < 0) return null
         val payloadFrom = payloadStart + 3
@@ -198,7 +212,12 @@ class MissavClient(private val context: Context) {
         if (sep < 0) return null
         val payload = html.substring(payloadFrom, sep)
 
-        val wordsStart = html.indexOf("'", sep + 2)
+        val head = Regex("^(\\d+),(\\d+),")
+            .find(html.substring(sep + 2, minOf(sep + 40, html.length))) ?: return null
+        val radix = head.groupValues[1].toIntOrNull() ?: return null
+        if (radix < 2 || radix > 62) return null
+
+        val wordsStart = html.indexOf("'", sep + 2 + head.value.length)
         val wordsEnd = html.indexOf("'.split('|')", wordsStart)
         if (wordsStart < 0 || wordsEnd < 0) return null
         val words = html.substring(wordsStart + 1, wordsEnd).split('|')
@@ -207,11 +226,11 @@ class MissavClient(private val context: Context) {
         var i = 0
         while (i < payload.length) {
             val c = payload[i]
-            if (c.isLetterOrDigit() || c == '_') {
+            if (c.isLetterOrDigit() || c == '_' || c == '$') {
                 var j = i
-                while (j < payload.length && (payload[j].isLetterOrDigit() || payload[j] == '_')) j++
+                while (j < payload.length && (payload[j].isLetterOrDigit() || payload[j] == '_' || payload[j] == '$')) j++
                 val token = payload.substring(i, j)
-                val idx = token.toIntOrNull(16)
+                val idx = decodeToken(token, radix)
                 sb.append(
                     if (idx != null && idx < words.size && words[idx].isNotEmpty()) words[idx] else token
                 )
@@ -221,12 +240,23 @@ class MissavClient(private val context: Context) {
                 i++
             }
         }
-        val decoded = sb.toString()
-        val found = Regex("https://[a-z0-9.]*surrit\\.com/[^\"'\\\\ ]+?\\.m3u8").find(decoded)?.value
-            ?: return null
-        // Pakai master playlist (adaptif) bila ada.
-        return Regex("https://[a-z0-9.]*surrit\\.com/[0-9a-f-]{36}/playlist\\.m3u8")
-            .find(decoded)?.value ?: found
+        return sb.toString()
+    }
+
+    /** Angka basis-`radix` ala packer (0-9, a-z, lalu A-Z untuk radix > 36). */
+    private fun decodeToken(token: String, radix: Int): Int? {
+        var v = 0
+        for (ch in token) {
+            val d = when {
+                ch in '0'..'9' -> ch - '0'
+                ch in 'a'..'z' -> ch - 'a' + 10
+                ch in 'A'..'Z' -> if (radix > 36) ch - 'A' + 36 else ch - 'A' + 10
+                else -> return null
+            }
+            if (d >= radix) return null
+            v = v * radix + d
+        }
+        return v
     }
 
     companion object {
