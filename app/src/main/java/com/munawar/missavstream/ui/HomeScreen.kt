@@ -47,8 +47,10 @@ fun HomeScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
     LaunchedEffect(gridState) {
         snapshotFlow {
             val info = gridState.layoutInfo
-            info.visibleItemsInfo.lastOrNull()?.index ?: 0 to info.totalItemsCount
-        }.collect { (last, total) ->
+            Pair(info.visibleItemsInfo.lastOrNull()?.index ?: 0, info.totalItemsCount)
+        }.collect { pair ->
+            val last = pair.first
+            val total = pair.second
             if (total > 0 && last >= total - 4) vm.loadMore()
         }
     }
