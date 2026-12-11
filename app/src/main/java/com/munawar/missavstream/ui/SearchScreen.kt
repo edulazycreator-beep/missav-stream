@@ -51,6 +51,7 @@ fun SearchScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
     var q by remember { mutableStateOf("") }
     var searched by remember { mutableStateOf(false) }
     val state by vm.list.collectAsState()
+    val loadingMore by vm.loadingMore.collectAsState()
 
     fun run(key: String = q) {
         val k = key.trim()
@@ -116,6 +117,28 @@ fun SearchScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
             }
         }
 
+        if (!searched) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(Palette.Accent)
+                )
+                Text(
+                    "Ketik lalu tekan cari di keyboard",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Palette.TextMuted,
+                    modifier = Modifier.padding(start = 8.dp)
+                )
+            }
+        }
+
         when (val s = state) {
             is UiState.Loading -> SkeletonGrid()
             is UiState.Error -> ErrorBox(s.message) { run() }
@@ -146,44 +169,24 @@ fun SearchScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
                         items(s.data, key = { it.id }) { item ->
                             VideoCard(item, onClick = { onOpen(item.id) })
                         }
-                        item(span = { GridItemSpan(maxLineSpan) }) {
-                            Box(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 16.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(20.dp),
-                                    strokeWidth = 2.dp,
-                                    color = Palette.Accent
-                                )
+                        if (loadingMore) {
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                Box(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 16.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(20.dp),
+                                        strokeWidth = 2.dp,
+                                        color = Palette.Accent
+                                    )
+                                }
                             }
                         }
                     }
                 }
-            }
-        }
-
-        if (!searched) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    Modifier
-                        .size(6.dp)
-                        .clip(CircleShape)
-                        .background(Palette.Accent)
-                )
-                Text(
-                    "Ketik lalu tekan cari di keyboard",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Palette.TextMuted,
-                    modifier = Modifier.padding(start = 8.dp)
-                )
             }
         }
     }

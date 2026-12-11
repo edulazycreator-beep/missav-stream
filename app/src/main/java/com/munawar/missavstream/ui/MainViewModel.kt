@@ -36,11 +36,15 @@ class MainViewModel(app: Application) : ViewModel() {
     private val _favs = MutableStateFlow(favorites.all())
     val favs: StateFlow<List<VideoItem>> = _favs.asStateFlow()
 
+    /** True selama halaman berikutnya sedang diambil (untuk spinner footer). */
+    private val _loadingMore = MutableStateFlow(false)
+    val loadingMore: StateFlow<Boolean> = _loadingMore.asStateFlow()
+
     var page = 1
         private set
     private var currentPath = ""
     private var listJob: Job? = null
-    private var loadingMore = false
+    private var loadingMoreFlag = false
     private var endReached = false
 
     fun loadList(path: String, reset: Boolean = true) {
@@ -48,8 +52,9 @@ class MainViewModel(app: Application) : ViewModel() {
             listJob?.cancel()
             page = 1
             currentPath = path
-            loadingMore = false
+            loadingMoreFlag = false
             endReached = false
+            _loadingMore.value = false
             _list.value = UiState.Loading
         }
         listJob = viewModelScope.launch {
@@ -67,15 +72,17 @@ class MainViewModel(app: Application) : ViewModel() {
                 val prev = (_list.value as? UiState.Ready)?.data.orEmpty()
                 _list.value = UiState.Ready(if (reset) items else prev + items)
             }
-            loadingMore = false
+            loadingMoreFlag = false
+            _loadingMore.value = false
         }
     }
 
     /** Dipanggil dari scroll; aman dipanggil berulang kali. */
     fun loadMore() {
-        if (currentPath.isBlank() || loadingMore || endReached) return
+        if (currentPath.isBlank() || loadingMoreFlag || endReached) return
         if (_list.value !is UiState.Ready) return
-        loadingMore = true
+        loadingMoreFlag = true
+        _loadingMore.value = true
         page += 1
         loadList(currentPath, reset = false)
     }

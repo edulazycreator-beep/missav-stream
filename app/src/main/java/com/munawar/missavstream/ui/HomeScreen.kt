@@ -61,6 +61,7 @@ private val TABS = listOf(
 fun HomeScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
     var tab by remember { mutableIntStateOf(0) }
     val state by vm.list.collectAsState()
+    val loadingMore by vm.loadingMore.collectAsState()
     val gridState = rememberLazyGridState()
 
     LaunchedEffect(tab) { vm.loadList(TABS[tab].second) }
@@ -127,18 +128,20 @@ fun HomeScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
                     items(rest, key = { it.id }) { item ->
                         VideoCard(item, onClick = { onOpen(item.id) })
                     }
-                    item(span = { GridItemSpan(maxLineSpan) }) {
-                        Box(
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(top = 18.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(22.dp),
-                                strokeWidth = 2.dp,
-                                color = Palette.Accent
-                            )
+                    if (loadingMore) {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 18.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(22.dp),
+                                    strokeWidth = 2.dp,
+                                    color = Palette.Accent
+                                )
+                            }
                         }
                     }
                 }
