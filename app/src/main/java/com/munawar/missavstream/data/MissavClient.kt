@@ -67,7 +67,11 @@ class MissavClient(private val context: Context) {
                     val ready = eval(web, "document.readyState") ?: ""
                     val blocked = title.contains("moment", true) || title.contains("Attention", true)
                     if (ready == "complete" && !blocked) {
-                        val html = eval(web, "document.documentElement.outerHTML") ?: ""
+                        val b64 = eval(
+                            web,
+                            "btoa(unescape(encodeURIComponent(document.documentElement.outerHTML)))"
+                        ) ?: ""
+                        val html = decodeBase64(b64)
                         if (html.length > 500) {
                             cm.flush()
                             web.destroy()
@@ -85,6 +89,11 @@ class MissavClient(private val context: Context) {
             }
         }
     }
+
+    private fun decodeBase64(s: String): String = runCatching {
+        val clean = s.trim().trim('"').replace("\\n", "")
+        String(android.util.Base64.decode(clean, android.util.Base64.DEFAULT), Charsets.UTF_8)
+    }.getOrDefault("")
 
     private suspend fun eval(web: WebView, js: String): String? =
         withContext(Dispatchers.Main) {
