@@ -1,80 +1,189 @@
 package com.munawar.missavstream.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.filled.SearchOff
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.munawar.missavstream.data.UiState
 
-@OptIn(ExperimentalMaterial3Api::class)
+private val SUGGESTIONS = listOf("SSIS", "FC2", "Sub Indo", "VR", "4K", "Amateur")
+
 @Composable
 fun SearchScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
     var q by remember { mutableStateOf("") }
+    var searched by remember { mutableStateOf(false) }
     val state by vm.list.collectAsState()
 
-    fun run() {
-        val key = q.trim()
-        if (key.isNotEmpty()) vm.loadList("/en/search/$key")
+    fun run(key: String = q) {
+        val k = key.trim()
+        if (k.isEmpty()) return
+        q = k
+        searched = true
+        vm.loadList("/en/search/$k")
     }
 
-    Scaffold(
-        topBar = { TopAppBar(title = { Text("Cari") }) }
-    ) { pad ->
-        Column(Modifier.padding(pad).fillMaxSize()) {
-            OutlinedTextField(
-                value = q,
-                onValueChange = { q = it },
-                placeholder = { Text("Judul, kode, atau aktris") },
-                singleLine = true,
-                trailingIcon = {
-                    IconButton(onClick = { run() }) {
-                        Icon(Icons.Filled.Search, contentDescription = "Cari")
-                    }
-                },
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { run() }),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 8.dp)
-            )
-            when (val s = state) {
-                is UiState.Loading -> LoadingBox()
-                is UiState.Error -> ErrorBox(s.message) { run() }
-                is UiState.Ready -> LazyVerticalGrid(
-                    columns = GridCells.Fixed(2),
-                    contentPadding = PaddingValues(12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    items(s.data, key = { it.id }) { item ->
-                        VideoCard(item, onClick = { onOpen(item.id) })
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(Palette.Bg)
+            .statusBarsPadding()
+    ) {
+        Text(
+            text = "Cari",
+            style = MaterialTheme.typography.headlineSmall,
+            color = Palette.TextPrimary,
+            modifier = Modifier.padding(start = 16.dp, top = 14.dp, bottom = 12.dp)
+        )
+
+        TextField(
+            value = q,
+            onValueChange = { q = it },
+            placeholder = {
+                Text("Judul, kode, atau aktris", color = Palette.TextMuted)
+            },
+            singleLine = true,
+            leadingIcon = {
+                Icon(Icons.Filled.Search, contentDescription = null, tint = Palette.TextMuted)
+            },
+            trailingIcon = {
+                if (q.isNotEmpty()) {
+                    IconButton(onClick = { q = "" }) {
+                        Icon(Icons.Filled.Close, contentDescription = "Hapus", tint = Palette.TextMuted)
                     }
                 }
+            },
+            shape = CircleShape,
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = Palette.SurfaceHigh,
+                unfocusedContainerColor = Palette.SurfaceHigh,
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent,
+                focusedTextColor = Palette.TextPrimary,
+                unfocusedTextColor = Palette.TextPrimary,
+                cursorColor = Palette.Accent
+            ),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { run() }),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+        )
+
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(SUGGESTIONS.size) { i ->
+                PillChip(text = SUGGESTIONS[i], onClick = { run(SUGGESTIONS[i]) })
+            }
+        }
+
+        when (val s = state) {
+            is UiState.Loading -> SkeletonGrid()
+            is UiState.Error -> ErrorBox(s.message) { run() }
+            is UiState.Ready -> {
+                if (s.data.isEmpty()) {
+                    EmptyState(
+                        icon = Icons.Filled.SearchOff,
+                        title = "Tidak ada hasil",
+                        subtitle = "Coba kata kunci lain atau kode judul."
+                    )
+                } else {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(2),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 28.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(18.dp),
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            SectionHeader("Hasil untuk \"$q\"") {
+                                Text(
+                                    "${s.data.size} judul",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Palette.TextMuted
+                                )
+                            }
+                        }
+                        items(s.data, key = { it.id }) { item ->
+                            VideoCard(item, onClick = { onOpen(item.id) })
+                        }
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 16.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    strokeWidth = 2.dp,
+                                    color = Palette.Accent
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (!searched) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(Palette.Accent)
+                )
+                Text(
+                    "Ketik lalu tekan cari di keyboard",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Palette.TextMuted,
+                    modifier = Modifier.padding(start = 8.dp)
+                )
             }
         }
     }
