@@ -168,8 +168,7 @@ class MissavClient(private val context: Context) {
             .filter { it.isNotBlank() }
         val date = d.selectFirst("meta[property=og:video:release_date]")?.attr("content")
             ?: d.selectFirst("time")?.attr("datetime") ?: ""
-        val stream = Regex("https://[a-z0-9.]*surrit\\.com/[^\"'\\\\ ]+?\\.m3u8")
-            .find(d.outerHtml())?.value
+        val stream = extractStream(d.outerHtml())
         return VideoDetail(
             id = id,
             title = title,
@@ -180,6 +179,54 @@ class MissavClient(private val context: Context) {
             releaseDate = date.take(10),
             streamUrl = stream
         )
+    }
+
+    /**
+     * URL stream di halaman detail disamarkan dengan eval-packer (Dean Edwards).
+     * Buka payload-nya, lalu ambil URL playlist.m3u8 / video.m3u8.
+     */
+    private fun extractStream(html: String): String? {
+        val plain = Regex("https://[a-z0-9.]*surrit\\.com/[^\"'\\\\ ]+?\\.m3u8").find(html)?.value
+        if (plain != null) return plain
+
+        val start = html.indexOf("eval(function(p,a,c,k,e,d)")
+        if (start < 0) return null
+        val payloadStart = html.indexOf("}('", start)
+        if (payloadStart < 0) return null
+        val payloadFrom = payloadStart + 3
+        val sep = html.indexOf("',", payloadFrom)
+        if (sep < 0) return null
+        val payload = html.substring(payloadFrom, sep)
+
+        val wordsStart = html.indexOf("'", sep + 2)
+        val wordsEnd = html.indexOf("'.split('|')", wordsStart)
+        if (wordsStart < 0 || wordsEnd < 0) return null
+        val words = html.substring(wordsStart + 1, wordsEnd).split('|')
+
+        val sb = StringBuilder()
+        var i = 0
+        while (i < payload.length) {
+            val c = payload[i]
+            if (c.isLetterOrDigit() || c == '_') {
+                var j = i
+                while (j < payload.length && (payload[j].isLetterOrDigit() || payload[j] == '_')) j++
+                val token = payload.substring(i, j)
+                val idx = token.toIntOrNull(16)
+                sb.append(
+                    if (idx != null && idx < words.size && words[idx].isNotEmpty()) words[idx] else token
+                )
+                i = j
+            } else {
+                sb.append(c)
+                i++
+            }
+        }
+        val decoded = sb.toString()
+        val found = Regex("https://[a-z0-9.]*surrit\\.com/[^\"'\\\\ ]+?\\.m3u8").find(decoded)?.value
+            ?: return null
+        // Pakai master playlist (adaptif) bila ada.
+        return Regex("https://[a-z0-9.]*surrit\\.com/[0-9a-f-]{36}/playlist\\.m3u8")
+            .find(decoded)?.value ?: found
     }
 
     companion object {

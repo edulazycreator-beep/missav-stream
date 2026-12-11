@@ -33,7 +33,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.munawar.missavstream.data.UiState
 
-private val TABS = listOf("Baru" to "/en/new", "Rilis" to "/en/release", "Uncensored" to "/en/uncensored")
+private val TABS = listOf(
+    "Baru" to "/en/new",
+    "Rilis" to "/en/release",
+    "Uncensored" to "/en/uncensored-leak",
+    "Sub Inggris" to "/en/english-subtitle",
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
