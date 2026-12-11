@@ -1,0 +1,181 @@
+package com.munawar.missavstream.data
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.webkit.CookieManager
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import org.jsoup.Jsoup
+import org.jsoup.nodes.Document
+import kotlin.coroutines.resume
+
+/**
+ * Klien MissAV.
+ *
+ * Situs dilindungi Cloudflare, jadi HTML diambil lewat WebView headless
+ * (menjalankan JS + menyimpan cookie cf_clearance). Parsing memakai Jsoup.
+ */
+class MissavClient(private val context: Context) {
+
+    private val base: String get() = Prefs.baseUrl(context)
+
+    // ---------- pengambilan HTML ----------
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private suspend fun fetchHtml(url: String): String = withContext(Dispatchers.Main) {
+        suspendCancellableCoroutine { cont ->
+            val web = WebView(context)
+            val cm = CookieManager.getInstance()
+            cm.setAcceptCookie(true)
+            cm.setAcceptThirdPartyCookies(web, true)
+
+            with(web.settings) {
+                javaScriptEnabled = true
+                domStorageEnabled = true
+                databaseEnabled = true
+                loadsImagesAutomatically = false
+                userAgentString = UA
+            }
+            web.setBackgroundColor(0xFF000000.toInt())
+
+            var finished = false
+            web.webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(
+                    view: WebView,
+                    request: WebResourceRequest
+                ): Boolean = false
+
+                override fun onPageFinished(view: WebView, u: String) {
+                    finished = true
+                }
+            }
+            web.loadUrl(url)
+
+            val job = kotlinx.coroutines.CoroutineScope(Dispatchers.Main).launch {
+                var waited = 0
+                while (waited < 40_000) {
+                    delay(600)
+                    waited += 600
+                    if (!finished) continue
+                    val title = eval(web, "document.title") ?: ""
+                    val ready = eval(web, "document.readyState") ?: ""
+                    val blocked = title.contains("moment", true) || title.contains("Attention", true)
+                    if (ready == "complete" && !blocked) {
+                        val html = eval(web, "document.documentElement.outerHTML") ?: ""
+                        if (html.length > 500) {
+                            cm.flush()
+                            web.destroy()
+                            if (cont.isActive) cont.resume(html)
+                            return@launch
+                        }
+                    }
+                }
+                web.destroy()
+                if (cont.isActive) cont.resume("")
+            }
+            cont.invokeOnCancellation {
+                job.cancel()
+                web.destroy()
+            }
+        }
+    }
+
+    private suspend fun eval(web: WebView, js: String): String? =
+        withContext(Dispatchers.Main) {
+            suspendCancellableCoroutine { c ->
+                web.evaluateJavascript(js) { value ->
+                    if (c.isActive) c.resume(value?.trim('"')?.replace("\\u003C", "<"))
+                }
+            }
+        }
+
+    private suspend fun doc(path: String): Document? {
+        val html = fetchHtml(if (path.startsWith("http")) path else base + path)
+        if (html.isBlank()) return null
+        return Jsoup.parse(html, base)
+    }
+
+    // ---------- katalog ----------
+
+    suspend fun list(path: String): List<VideoItem> {
+        val d = doc(path) ?: return emptyList()
+        return parseList(d)
+    }
+
+    private fun parseList(d: Document): List<VideoItem> {
+        val out = mutableListOf<VideoItem>()
+        for (card in d.select("div.thumbnail.group, div.thumbnail")) {
+            val a = card.selectFirst("a[href]") ?: continue
+            val href = a.attr("href")
+            val id = href.trimEnd('/').substringAfterLast('/')
+            if (id.isBlank() || id.contains("?")) continue
+            val img = card.selectFirst("img") ?: continue
+            val thumb = img.attr("data-src").ifBlank { img.attr("src") }
+            val title = (img.attr("alt").ifBlank { a.attr("title") })
+                .ifBlank { card.selectFirst(".title, h2, h3")?.text() ?: id }
+            val dur = Regex("\\d{1,2}:\\d{2}(:\\d{2})?")
+                .find(card.text())?.value ?: ""
+            out += VideoItem(
+                id = id,
+                title = title.trim(),
+                thumb = thumb,
+                duration = dur,
+                preview = ""
+            )
+        }
+        return out.distinctBy { it.id }
+    }
+
+    suspend fun genres(): List<Genre> {
+        val d = doc("/en/genres") ?: return emptyList()
+        return d.select("a[href*=/genres/]")
+            .mapNotNull { a ->
+                val slug = a.attr("href").substringAfter("/genres/").trim('/')
+                val name = a.text().trim()
+                if (slug.isBlank() || name.isBlank()) null else Genre(name, slug)
+            }
+            .distinctBy { it.slug }
+    }
+
+    suspend fun detail(id: String): VideoDetail? {
+        val d = doc("/en/$id") ?: return null
+        val cover = d.selectFirst("meta[property=og:image]")?.attr("content") ?: ""
+        val title = d.selectFirst("h1")?.text()?.trim()
+            ?: d.title().substringBefore(" | ").trim()
+        val desc = d.selectFirst("meta[property=og:description]")?.attr("content")
+            ?: d.selectFirst("div.text-secondary, .description")?.text() ?: ""
+        val genres = d.select("a[href*=/genres/]").mapNotNull { a ->
+            val slug = a.attr("href").substringAfter("/genres/").trim('/')
+            val name = a.text().trim()
+            if (slug.isBlank() || name.isBlank()) null else Genre(name, slug)
+        }.distinctBy { it.slug }
+        val actresses = d.select("meta[property=og:video:actor]").map { it.attr("content") }
+            .filter { it.isNotBlank() }
+        val date = d.selectFirst("meta[property=og:video:release_date]")?.attr("content")
+            ?: d.selectFirst("time")?.attr("datetime") ?: ""
+        val stream = Regex("https://[a-z0-9.]*surrit\\.com/[^\"'\\\\ ]+?\\.m3u8")
+            .find(d.outerHtml())?.value
+        return VideoDetail(
+            id = id,
+            title = title,
+            cover = cover,
+            description = desc.trim(),
+            genres = genres,
+            actresses = actresses,
+            releaseDate = date.take(10),
+            streamUrl = stream
+        )
+    }
+
+    companion object {
+        const val UA =
+            "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 " +
+                "(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+        const val REFERER = "https://missav.ws/"
+    }
+}
