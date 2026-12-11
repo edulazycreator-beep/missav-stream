@@ -2,14 +2,28 @@ package com.munawar.missavstream.ui
 
 import android.view.ViewGroup
 import androidx.annotation.OptIn
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,8 +34,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
@@ -102,38 +119,124 @@ fun PlayerScreen(vm: MainViewModel, id: String, onBack: () -> Unit) {
             modifier = Modifier.fillMaxSize()
         )
 
-        IconButton(
-            onClick = onBack,
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(8.dp)
-                .background(Color.Black.copy(alpha = 0.4f))
-        ) {
-            Icon(
-                Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = "Kembali",
-                tint = Color.White
-            )
-        }
+        IconButtonGlass(onBack = onBack)
 
         when (val s = state) {
-            is UiState.Loading -> Text(
-                "Menyiapkan video…",
-                color = Color.White,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.align(Alignment.Center)
+            is UiState.Loading -> PlayerStatus(
+                title = "Menyiapkan video…",
+                subtitle = "Mengambil sumber dari server",
+                loading = true
             )
-            is UiState.Error -> Text(
-                s.message,
-                color = Color.White,
-                modifier = Modifier.align(Alignment.Center)
+            is UiState.Error -> PlayerStatus(
+                title = "Gagal memuat",
+                subtitle = s.message,
+                loading = false,
+                onRetry = { vm.loadDetail(id) }
             )
             is UiState.Ready -> if (s.data.streamUrl == null) {
-                Text(
-                    "Sumber video tidak ditemukan.",
-                    color = Color.White,
-                    modifier = Modifier.align(Alignment.Center)
+                PlayerStatus(
+                    title = "Sumber tidak ditemukan",
+                    subtitle = "Coba buka ulang halaman detail.",
+                    loading = false,
+                    onRetry = { vm.loadDetail(id) }
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun IconButtonGlass(onBack: () -> Unit) {
+    Box(
+        Modifier
+            .statusBarsPadding()
+            .padding(10.dp)
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(Color.Black.copy(alpha = 0.5f))
+            .clickable(onClick = onBack),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            Icons.AutoMirrored.Filled.ArrowBack,
+            contentDescription = "Kembali",
+            tint = Color.White,
+            modifier = Modifier.size(20.dp)
+        )
+    }
+}
+
+@Composable
+private fun BoxScopeStatus() = Unit
+
+@Composable
+private fun PlayerStatus(
+    title: String,
+    subtitle: String,
+    loading: Boolean,
+    onRetry: (() -> Unit)? = null
+) {
+    val pulse = rememberInfiniteTransition(label = "pulse")
+    val alpha by pulse.animateFloat(
+        initialValue = 0.45f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
+        label = "alpha"
+    )
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.55f)),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.padding(horizontal = 32.dp)
+        ) {
+            if (loading) {
+                CircularProgressIndicator(
+                    color = Palette.Accent,
+                    strokeWidth = 3.dp,
+                    modifier = Modifier.size(34.dp)
+                )
+            } else {
+                Icon(
+                    Icons.Filled.CloudOff,
+                    contentDescription = null,
+                    tint = Palette.AccentSoft,
+                    modifier = Modifier.size(34.dp)
+                )
+            }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = Color.White,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 14.dp)
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = Color.White.copy(alpha = 0.7f),
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 6.dp)
+            )
+            if (onRetry != null) {
+                Box(
+                    Modifier
+                        .padding(top = 18.dp)
+                        .clip(CircleShape)
+                        .background(Palette.Accent)
+                        .clickable(onClick = onRetry)
+                        .padding(horizontal = 22.dp, vertical = 10.dp)
+                ) {
+                    Text(
+                        "Coba lagi",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Color.White
+                    )
+                }
             }
         }
     }
