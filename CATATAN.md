@@ -27,3 +27,5 @@ Aplikasi streaming MissAV (Kotlin + Compose + M3). Repo: edulazycreator-beep/mis
 - `runner__write_files` menulis ke `/work`, bukan `/work/<repo>` → salin dengan `cp` bila perlu.
 - `matchParentSize` adalah anggota `BoxScope`, bukan top-level → jangan import `androidx.compose.foundation.layout.matchParentSize` → hapus import, pakai langsung di dalam `Box`.
 - `shapes.small` kini `CircleShape` → komponen yang butuh sudut kecil harus pakai `RoundedCornerShape(10.dp)` eksplisit.
+- Baris home butuh banyak request → WebView dipakai bergantian, muat berurutan satu permintaan per baris (jangan paralel, WebView tunggal).
+- APK rilis otomatis ke release `apk-latest` (aset `missav-stream-redesign.apk`) tiap push ke main; link https tanpa login.
