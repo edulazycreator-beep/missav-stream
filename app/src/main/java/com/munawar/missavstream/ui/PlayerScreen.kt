@@ -1,3 +1,5 @@
+@file:kotlin.OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package com.munawar.missavstream.ui
 
 import android.app.Activity
@@ -26,6 +28,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -50,6 +53,7 @@ import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -139,7 +143,8 @@ private val SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
  * lapisan gelap sinematik, tombol bulat kaca, slider tipis, pilihan kecepatan,
  * kunci layar, dan layar penuh. Kontrol hilang otomatis saat memutar.
  */
-@OptIn(UnstableApi::class)
+@androidx.annotation.OptIn(UnstableApi::class)
+@kotlin.OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlayerScreen(vm: MainViewModel, id: String, onBack: () -> Unit) {
     val context = LocalContext.current
@@ -306,7 +311,7 @@ fun PlayerScreen(vm: MainViewModel, id: String, onBack: () -> Unit) {
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .height(200.dp)
+                        .height(230.dp)
                         .align(Alignment.BottomCenter)
                         .background(
                             Brush.verticalGradient(
@@ -425,7 +430,7 @@ fun PlayerScreen(vm: MainViewModel, id: String, onBack: () -> Unit) {
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
                         .navigationBarsPadding()
-                        .padding(start = 16.dp, end = 16.dp, bottom = 10.dp)
+                        .padding(start = 20.dp, end = 20.dp, bottom = 18.dp)
                 ) {
                     val max = duration.coerceAtLeast(1L)
                     val current = if (scrubbing) (scrubTarget * max).toLong() else position
@@ -444,6 +449,34 @@ fun PlayerScreen(vm: MainViewModel, id: String, onBack: () -> Unit) {
                             activeTrackColor = Palette.Accent,
                             inactiveTrackColor = Color.White.copy(alpha = 0.28f)
                         ),
+                        thumb = {
+                            Box(
+                                Modifier
+                                    .size(15.dp)
+                                    .clip(CircleShape)
+                                    .background(Palette.Accent)
+                            )
+                        },
+                        track = { sliderState ->
+                            val frac = ((sliderState.value - sliderState.valueRange.start) /
+                                (sliderState.valueRange.endInclusive - sliderState.valueRange.start))
+                                .coerceIn(0f, 1f)
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(5.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(Color.White.copy(alpha = 0.26f))
+                            ) {
+                                Box(
+                                    Modifier
+                                        .fillMaxWidth(frac)
+                                        .fillMaxHeight()
+                                        .clip(RoundedCornerShape(50))
+                                        .background(Palette.Accent)
+                                )
+                            }
+                        },
                         modifier = Modifier.fillMaxWidth()
                     )
                     Row(
