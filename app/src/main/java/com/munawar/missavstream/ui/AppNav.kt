@@ -53,6 +53,8 @@ fun AppNav() {
     val vm: MainViewModel = viewModel(factory = MainViewModel.Factory)
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
+    // Pemutar selalu layar penuh: tanpa bar bawah dan tanpa padding scaffold.
+    val isPlayer = route?.startsWith("player") == true
     val showBar = TABS.any { it.route == route }
 
     Scaffold(
@@ -117,7 +119,7 @@ fun AppNav() {
         NavHost(
             navController = nav,
             startDestination = "home",
-            modifier = Modifier.padding(pad)
+            modifier = if (isPlayer) Modifier else Modifier.padding(pad)
         ) {
             composable("home") {
                 HomeScreen(

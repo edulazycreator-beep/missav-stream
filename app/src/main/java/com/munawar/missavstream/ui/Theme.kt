@@ -1,18 +1,25 @@
 package com.munawar.missavstream.ui
 
-import androidx.compose.foundation.shape.CircleShape
+import android.app.Activity
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
+import com.munawar.missavstream.R
 
 /**
  * Sistem visual "bioskop malam": dasar hitam pekat, aksen merah sinyal,
@@ -82,65 +89,45 @@ private val DarkScheme = darkColorScheme(
     onError = Color.Black
 )
 
+/**
+ * Plus Jakarta Sans (OFL) — grotesk geometris modern: tegas di judul,
+ * tetap lapang di teks kecil. Dipakai untuk SELURUH aplikasi.
+ */
+val AppFont = FontFamily(
+    Font(R.font.plusjakartasans_regular, FontWeight.Normal),
+    Font(R.font.plusjakartasans_medium, FontWeight.Medium),
+    Font(R.font.plusjakartasans_semibold, FontWeight.SemiBold),
+    Font(R.font.plusjakartasans_bold, FontWeight.Bold),
+    Font(R.font.plusjakartasans_extrabold, FontWeight.ExtraBold)
+)
+
+private fun ts(
+    size: Int,
+    lineHeight: Int,
+    weight: FontWeight,
+    spacing: Double = 0.0
+) = TextStyle(
+    fontFamily = AppFont,
+    fontSize = size.sp,
+    lineHeight = lineHeight.sp,
+    fontWeight = weight,
+    letterSpacing = spacing.sp
+)
+
 /** Skala tipografi: judul rapat & berani, teks bantu kecil dan tenang. */
 private val AppTypography = Typography(
-    displayLarge = TextStyle(
-        fontSize = 34.sp,
-        lineHeight = 37.sp,
-        fontWeight = FontWeight.ExtraBold,
-        letterSpacing = (-1).sp
-    ),
-    displayMedium = TextStyle(
-        fontSize = 30.sp,
-        lineHeight = 33.sp,
-        fontWeight = FontWeight.ExtraBold,
-        letterSpacing = (-0.9).sp
-    ),
-    displaySmall = TextStyle(
-        fontSize = 26.sp,
-        lineHeight = 30.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = (-0.7).sp
-    ),
-    headlineSmall = TextStyle(
-        fontSize = 20.sp,
-        lineHeight = 25.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = (-0.4).sp
-    ),
-    titleLarge = TextStyle(
-        fontSize = 16.sp,
-        lineHeight = 21.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = (-0.2).sp
-    ),
-    titleMedium = TextStyle(
-        fontSize = 14.sp,
-        lineHeight = 19.sp,
-        fontWeight = FontWeight.SemiBold
-    ),
-    titleSmall = TextStyle(
-        fontSize = 13.sp,
-        lineHeight = 18.sp,
-        fontWeight = FontWeight.SemiBold
-    ),
-    bodyMedium = TextStyle(fontSize = 13.sp, lineHeight = 19.sp),
-    bodySmall = TextStyle(fontSize = 12.sp, lineHeight = 18.sp),
-    labelLarge = TextStyle(
-        fontSize = 12.sp,
-        fontWeight = FontWeight.SemiBold,
-        letterSpacing = 0.2.sp
-    ),
-    labelMedium = TextStyle(
-        fontSize = 11.sp,
-        fontWeight = FontWeight.Medium,
-        letterSpacing = 0.3.sp
-    ),
-    labelSmall = TextStyle(
-        fontSize = 10.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = 1.2.sp
-    )
+    displayLarge = ts(34, 38, FontWeight.ExtraBold, -1.0),
+    displayMedium = ts(30, 34, FontWeight.ExtraBold, -0.9),
+    displaySmall = ts(26, 31, FontWeight.Bold, -0.7),
+    headlineSmall = ts(20, 26, FontWeight.Bold, -0.4),
+    titleLarge = ts(16, 22, FontWeight.Bold, -0.2),
+    titleMedium = ts(14, 20, FontWeight.SemiBold),
+    titleSmall = ts(13, 18, FontWeight.SemiBold),
+    bodyMedium = ts(13, 20, FontWeight.Normal),
+    bodySmall = ts(12, 18, FontWeight.Normal),
+    labelLarge = ts(12, 16, FontWeight.SemiBold, 0.2),
+    labelMedium = ts(11, 15, FontWeight.Medium, 0.3),
+    labelSmall = ts(10, 14, FontWeight.Bold, 1.2)
 )
 
 /** Poster 14dp, panel 20dp, tombol & chip pil penuh. */
@@ -152,8 +139,28 @@ private val AppShapes = Shapes(
     extraLarge = RoundedCornerShape(26.dp)
 )
 
+/**
+ * Ikon bilah status & navigasi selalu TERANG karena latar aplikasi selalu gelap.
+ * Tanpa ini, ROM yang memaksa tema terang membuat jam/baterai hitam di atas hitam.
+ */
+@Composable
+fun SystemBars(lightIcons: Boolean = true) {
+    val view = LocalView.current
+    val context = LocalContext.current
+    if (view.isInEditMode) return
+    SideEffect {
+        val window = (context as? Activity)?.window ?: return@SideEffect
+        WindowCompat.getInsetsController(window, view).apply {
+            isAppearanceLightStatusBars = !lightIcons
+            isAppearanceLightNavigationBars = !lightIcons
+        }
+    }
+}
+
 @Composable
 fun AppTheme(content: @Composable () -> Unit) {
+    // Aplikasi selalu bertema gelap; paksa ikon sistem terang.
+    SystemBars(lightIcons = true)
     MaterialTheme(
         colorScheme = DarkScheme,
         typography = AppTypography,
