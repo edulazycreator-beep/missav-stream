@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -12,6 +13,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -20,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.matchParentSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -40,12 +43,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
@@ -57,7 +63,10 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.munawar.missavstream.data.VideoItem
 
-/** Kartu poster: gambar 16:10, scrim gelap, judul 2 baris, animasi tekan. */
+/**
+ * Kartu video sinematik: thumbnail 16:9, scrim hanya dari bawah,
+ * judul + durasi di dalam gambar, animasi tekan halus.
+ */
 @Composable
 fun VideoCard(
     item: VideoItem,
@@ -67,93 +76,90 @@ fun VideoCard(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    val shape = MaterialTheme.shapes.medium
 
-    Column(
+    Box(
         modifier
             .scale(if (pressed) 0.97f else 1f)
-            .clip(MaterialTheme.shapes.medium)
+            .shadow(
+                elevation = if (pressed) 2.dp else 8.dp,
+                shape = shape,
+                ambientColor = Color.Black,
+                spotColor = Color.Black
+            )
+            .clip(shape)
+            .background(Palette.SurfaceHigh)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .aspectRatio(16f / 9f)
     ) {
+        AsyncImage(
+            model = item.thumb,
+            contentDescription = item.title,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+
+        // Scrim hanya dari bawah: transparan -> hitam 0.85.
         Box(
             Modifier
-                .fillMaxWidth()
-                .aspectRatio(16f / 10f)
-                .clip(MaterialTheme.shapes.medium)
-                .background(Palette.SurfaceHigh)
-        ) {
-            AsyncImage(
-                model = item.thumb,
-                contentDescription = item.title,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
+                .fillMaxSize()
+                .background(Palette.PosterScrim)
+        )
+
+        if (rank != null) {
+            Text(
+                text = "$rank",
+                style = MaterialTheme.typography.displaySmall,
+                color = Color.White,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(start = 10.dp, top = 4.dp)
             )
-            Box(Modifier.fillMaxSize().background(Palette.PosterScrim))
+        }
 
-            if (rank != null) {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(56.dp)
-                        .background(
-                            Brush.verticalGradient(
-                                0f to Color(0xB3000000),
-                                1f to Color.Transparent
-                            )
-                        )
-                )
-                Text(
-                    text = "$rank",
-                    style = MaterialTheme.typography.displaySmall,
-                    color = Color.White,
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(start = 9.dp, top = 1.dp)
-                )
-            }
+        Box(
+            Modifier
+                .align(Alignment.Center)
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(Color.Black.copy(alpha = 0.38f))
+                .border(1.dp, Color.White.copy(alpha = 0.30f), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                Icons.Filled.PlayArrow,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(22.dp)
+            )
+        }
 
-            Box(
-                Modifier
-                    .align(Alignment.Center)
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.42f))
-                    .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    Icons.Filled.PlayArrow,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(21.dp)
-                )
-            }
-
+        Column(
+            Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .padding(start = 10.dp, end = 10.dp, bottom = 9.dp)
+        ) {
+            Text(
+                text = item.title,
+                style = MaterialTheme.typography.titleMedium,
+                color = Color.White,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
             if (item.duration.isNotBlank()) {
                 Text(
                     text = item.duration,
                     style = MaterialTheme.typography.labelSmall,
-                    color = Color.White,
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(7.dp)
-                        .clip(RoundedCornerShape(5.dp))
-                        .background(Color.Black.copy(alpha = 0.72f))
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                    color = Color.White.copy(alpha = 0.82f),
+                    modifier = Modifier.padding(top = 3.dp)
                 )
             }
         }
-        Text(
-            text = item.title,
-            style = MaterialTheme.typography.bodySmall,
-            color = Palette.TextPrimary,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 7.dp, start = 2.dp, end = 2.dp)
-        )
     }
 }
 
-/** Grid poster standar 2 kolom. */
+/** Grid kartu 2 kolom. */
 @Composable
 fun VideoGrid(
     items: List<VideoItem>,
@@ -166,7 +172,7 @@ fun VideoGrid(
         columns = GridCells.Fixed(2),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 28.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
         modifier = modifier.fillMaxSize()
     ) {
         if (header != null) {
@@ -185,8 +191,9 @@ fun VideoGrid(
     }
 }
 
+/** Sapuan shimmer untuk kerangka memuat. */
 @Composable
-private fun Modifier.shimmer(shape: androidx.compose.ui.graphics.Shape): Modifier {
+private fun Modifier.shimmer(shape: Shape): Modifier {
     val transition = rememberInfiniteTransition(label = "shimmer")
     val x = transition.animateFloat(
         initialValue = -420f,
@@ -208,89 +215,101 @@ private fun Modifier.shimmer(shape: androidx.compose.ui.graphics.Shape): Modifie
         }
 }
 
-/** Kerangka memuat berbentuk grid poster. */
+/** Kotak abu dengan animasi shimmer tanpa henti. */
+@Composable
+fun SkeletonShimmer(
+    modifier: Modifier = Modifier,
+    shape: Shape = MaterialTheme.shapes.medium
+) {
+    Box(
+        modifier
+            .background(Palette.SurfaceHigh, shape)
+            .shimmer(shape)
+    )
+}
+
+/** Kerangka memuat berbentuk grid kartu 16:9. */
 @Composable
 fun SkeletonGrid(modifier: Modifier = Modifier, count: Int = 6) {
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
         contentPadding = PaddingValues(16.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
         userScrollEnabled = false,
         modifier = modifier.fillMaxSize()
     ) {
         items(count) {
             Column {
-                Box(
+                SkeletonShimmer(
                     Modifier
                         .fillMaxWidth()
-                        .aspectRatio(16f / 10f)
-                        .shimmer(MaterialTheme.shapes.medium)
+                        .aspectRatio(16f / 9f)
                 )
-                Box(
+                SkeletonShimmer(
                     Modifier
                         .padding(top = 8.dp)
                         .fillMaxWidth(0.85f)
-                        .height(11.dp)
-                        .shimmer(RoundedCornerShape(4.dp))
+                        .height(11.dp),
+                    shape = RoundedCornerShape(4.dp)
                 )
-                Box(
+                SkeletonShimmer(
                     Modifier
                         .padding(top = 5.dp)
                         .fillMaxWidth(0.5f)
-                        .height(11.dp)
-                        .shimmer(RoundedCornerShape(4.dp))
+                        .height(11.dp),
+                    shape = RoundedCornerShape(4.dp)
                 )
             }
         }
     }
 }
 
-/** Kerangka memuat untuk halaman detail: hero lebar + baris teks. */
+/** Kerangka memuat halaman detail: hero lebar + baris teks. */
 @Composable
 fun SkeletonDetail(modifier: Modifier = Modifier) {
     Column(modifier.fillMaxSize()) {
-        Box(
+        SkeletonShimmer(
             Modifier
                 .fillMaxWidth()
-                .aspectRatio(16f / 11f)
-                .shimmer(RoundedCornerShape(0.dp))
+                .aspectRatio(16f / 11f),
+            shape = RoundedCornerShape(0.dp)
         )
         Column(Modifier.padding(16.dp)) {
-            Box(
+            SkeletonShimmer(
                 Modifier
                     .fillMaxWidth(0.7f)
-                    .height(20.dp)
-                    .shimmer(RoundedCornerShape(5.dp))
+                    .height(20.dp),
+                shape = RoundedCornerShape(5.dp)
             )
-            Box(
+            SkeletonShimmer(
                 Modifier
                     .padding(top = 10.dp)
                     .fillMaxWidth(0.45f)
-                    .height(13.dp)
-                    .shimmer(RoundedCornerShape(4.dp))
+                    .height(13.dp),
+                shape = RoundedCornerShape(4.dp)
             )
-            Box(
+            SkeletonShimmer(
                 Modifier
                     .padding(top = 18.dp)
                     .fillMaxWidth()
-                    .height(46.dp)
-                    .shimmer(MaterialTheme.shapes.small)
+                    .height(46.dp),
+                shape = CircleShape
             )
             repeat(3) { i ->
-                Box(
+                SkeletonShimmer(
                     Modifier
                         .padding(top = 10.dp)
                         .fillMaxWidth(if (i == 2) 0.6f else 1f)
-                        .height(12.dp)
-                        .shimmer(RoundedCornerShape(4.dp))
+                        .height(12.dp),
+                    shape = RoundedCornerShape(4.dp)
                 )
             }
         }
     }
 }
 
-/** Kerangka memuat untuk daftar genre: baris pendek bertumpuk. */
+/** Kerangka memuat daftar baris pendek. */
 @Composable
 fun SkeletonRows(modifier: Modifier = Modifier, count: Int = 8) {
     Column(
@@ -299,34 +318,61 @@ fun SkeletonRows(modifier: Modifier = Modifier, count: Int = 8) {
             .padding(horizontal = 16.dp)
     ) {
         repeat(count) {
-            Box(
+            SkeletonShimmer(
                 Modifier
                     .padding(top = 10.dp)
                     .fillMaxWidth()
                     .height(58.dp)
-                    .shimmer(MaterialTheme.shapes.medium)
             )
         }
     }
 }
 
-/** Judul bagian dengan garis aksen kecil. */
+/**
+ * Permukaan kaca: alpha 0.70 + border tipis putih 8%.
+ * Blur latar dipakai bila perangkat mendukung (API 31+), di bawahnya no-op.
+ */
+@Composable
+fun GlassBar(
+    modifier: Modifier = Modifier,
+    shape: Shape = MaterialTheme.shapes.large,
+    content: @Composable BoxScope.() -> Unit
+) {
+    Box(modifier.clip(shape)) {
+        Box(
+            Modifier
+                .matchParentSize()
+                .blur(18.dp)
+                .background(Palette.Surface.copy(alpha = 0.70f))
+        )
+        Box(
+            Modifier
+                .matchParentSize()
+                .border(BorderStroke(1.dp, Palette.Outline), shape)
+        )
+        content()
+    }
+}
+
+/** Judul bagian tegas + aksi opsional "Lihat semua". */
 @Composable
 fun SectionHeader(
     title: String,
     modifier: Modifier = Modifier,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null
 ) {
     Row(
         modifier
             .fillMaxWidth()
-            .padding(top = 22.dp, bottom = 12.dp),
+            .padding(top = 22.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             Modifier
                 .width(3.dp)
-                .height(17.dp)
+                .height(18.dp)
                 .clip(RoundedCornerShape(2.dp))
                 .background(Palette.Accent)
         )
@@ -335,14 +381,30 @@ fun SectionHeader(
             style = MaterialTheme.typography.titleLarge,
             color = Palette.TextPrimary,
             modifier = Modifier
-                .padding(start = 9.dp)
+                .padding(start = 10.dp)
                 .weight(1f)
         )
+        if (actionLabel != null && onAction != null) {
+            Box(
+                Modifier
+                    .heightIn(min = 48.dp)
+                    .clip(CircleShape)
+                    .clickable(role = Role.Button, onClick = onAction)
+                    .padding(horizontal = 10.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = actionLabel,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Palette.Accent
+                )
+            }
+        }
         trailing?.invoke()
     }
 }
 
-/** Chip genre / filter. */
+/** Chip genre / filter berbentuk pil. */
 @Composable
 fun PillChip(
     text: String,
@@ -396,7 +458,8 @@ fun EmptyState(
             Modifier
                 .size(74.dp)
                 .clip(CircleShape)
-                .background(Palette.SurfaceHigh),
+                .background(Palette.SurfaceHigh)
+                .border(1.dp, Palette.Outline, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Icon(icon, contentDescription = null, tint = Palette.TextMuted, modifier = Modifier.size(32.dp))
@@ -436,7 +499,27 @@ fun ErrorBox(message: String, onRetry: () -> Unit) {
     )
 }
 
+/** Pemuat generik: deretan kotak shimmer. */
 @Composable
 fun LoadingBox(modifier: Modifier = Modifier) {
-    SkeletonGrid(modifier)
+    Column(
+        modifier
+            .fillMaxSize()
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        SkeletonShimmer(
+            Modifier
+                .fillMaxWidth()
+                .aspectRatio(16f / 9f)
+        )
+        repeat(3) {
+            SkeletonShimmer(
+                Modifier
+                    .fillMaxWidth()
+                    .height(14.dp),
+                shape = RoundedCornerShape(4.dp)
+            )
+        }
+    }
 }
