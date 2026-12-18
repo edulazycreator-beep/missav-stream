@@ -28,7 +28,26 @@ jobs:
       - name: Build APK
         run: gradle assembleDebug --stacktrace --no-daemon
 
+      - name: Kumpulkan APK ke _out
+        run: |
+          mkdir -p _out
+          cp app/build/outputs/apk/debug/*.apk _out/app-debug.apk
+          ls -l _out
+
+      - name: Verifikasi badging (package + ikon)
+        run: |
+          AAPT2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          "$AAPT2" dump badging _out/app-debug.apk > _out/badging.txt
+          head -20 _out/badging.txt
+          grep -c "application-icon" _out/badging.txt
+          grep -q "package: name='com.munawar.missavstream'" _out/badging.txt
+
       - uses: actions/upload-artifact@v4
         with:
           name: app-debug
           path: app/build/outputs/apk/debug/*.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: _out
+          path: _out/
