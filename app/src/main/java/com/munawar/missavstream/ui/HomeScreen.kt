@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -29,6 +30,7 @@ import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -46,6 +48,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -106,7 +109,8 @@ private fun Feed(
     )
     LaunchedEffect(Unit) { shown = true }
 
-    val heroHeight = (LocalConfiguration.current.screenHeightDp * 0.66f).dp
+    // Hero lebih pendek: baris konten terlihat sejak awal (tidak tertutup layar penuh).
+    val heroHeight = (LocalConfiguration.current.screenHeightDp * 0.52f).dp
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -148,7 +152,14 @@ private fun Feed(
 @Composable
 private fun SectionRow(section: HomeSection, onOpen: (String) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = 26.dp)) {
-        SectionHeader(title = section.title)
+        SectionHeader(title = section.title, trailing = {
+            Icon(
+                imageVector = Icons.Filled.Tune,
+                contentDescription = null,
+                tint = Palette.TextMuted,
+                modifier = Modifier.size(16.dp)
+            )
+        })
         LazyRow(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -221,7 +232,7 @@ private fun HeroCarousel(
             Row(
                 Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(end = 20.dp, bottom = 142.dp),
+                    .padding(end = 20.dp, bottom = 112.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 repeat(items.size) { i ->
@@ -271,12 +282,14 @@ private fun HeroSlide(
             Modifier
                 .align(Alignment.BottomStart)
                 .fillMaxWidth()
+                .widthIn(max = 420.dp)
                 .padding(start = 20.dp, end = 20.dp, bottom = 22.dp)
         ) {
             Text(
                 text = "SEDANG TAYANG",
                 style = MaterialTheme.typography.labelSmall,
-                color = Palette.AccentSoft
+                color = Palette.AccentSoft,
+                fontWeight = FontWeight.SemiBold
             )
             Text(
                 text = item.title,
@@ -353,7 +366,8 @@ private fun BrandBar(
         modifier
             .fillMaxWidth()
             .padding(start = 16.dp, end = 12.dp, top = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Box(
             Modifier
@@ -365,8 +379,10 @@ private fun BrandBar(
             text = "MissAvStream",
             style = MaterialTheme.typography.titleMedium,
             color = Palette.TextPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier
-                .padding(start = 8.dp)
+                .padding(start = 4.dp)
                 .weight(1f)
         )
         GlassIconButton(
@@ -374,22 +390,10 @@ private fun BrandBar(
             contentDescription = "Cari video",
             onClick = onSearch
         )
-        Box(Modifier.width(8.dp))
-        Box(
-            Modifier
-                .height(38.dp)
-                .clip(CircleShape)
-                .background(Palette.Glass)
-                .border(1.dp, Palette.GlassBorder, CircleShape)
-                .clickable(onClick = onGenres)
-                .padding(horizontal = 14.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "Kategori",
-                style = MaterialTheme.typography.labelMedium,
-                color = Palette.TextPrimary
-            )
-        }
+        GlassIconButton(
+            icon = Icons.Filled.Tune,
+            contentDescription = "Kategori",
+            onClick = onGenres
+        )
     }
 }
