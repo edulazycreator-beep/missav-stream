@@ -51,3 +51,8 @@ jobs:
         with:
           name: _out
           path: _out/
+
+      - name: DEBUG tampilkan badging
+        run: |
+          cat _out/badging.txt
+          exit 1
