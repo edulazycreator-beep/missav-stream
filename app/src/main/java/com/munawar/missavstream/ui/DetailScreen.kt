@@ -1,33 +1,32 @@
 package com.munawar.missavstream.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,12 +42,18 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.munawar.missavstream.data.UiState
 import com.munawar.missavstream.data.VideoItem
 
+/**
+ * Halaman detail sinematik: cover besar 55% tinggi layar dengan scrim gelap,
+ * judul display, chip metadata, aksi Tonton/Simpan, lalu rekomendasi "Mirip ini"
+ * dari daftar yang sudah dimuat (tanpa permintaan jaringan baru).
+ */
 @Composable
 fun DetailScreen(
     vm: MainViewModel,
@@ -58,8 +63,11 @@ fun DetailScreen(
     onGenre: (String, String) -> Unit
 ) {
     val state by vm.detail.collectAsState()
+    val listState by vm.list.collectAsState()
     LaunchedEffect(id) { vm.loadDetail(id) }
     var fav by remember(id) { mutableStateOf(vm.isFavorite(id)) }
+
+    val heroHeight = (LocalConfiguration.current.screenHeightDp * 0.55f).dp
 
     Box(
         Modifier
@@ -77,6 +85,12 @@ fun DetailScreen(
             }
             is UiState.Ready -> {
                 val d = s.data
+                val similar = (listState as? UiState.Ready)?.data
+                    ?.filter { it.id != id }
+                    ?.distinctBy { it.id }
+                    .orEmpty()
+                    .take(6)
+
                 Column(
                     Modifier
                         .fillMaxSize()
@@ -87,91 +101,123 @@ fun DetailScreen(
                     Box(
                         Modifier
                             .fillMaxWidth()
-                            .aspectRatio(16f / 11f)
-                            .background(Palette.SurfaceHigh)
-                            .clickable { onPlay(id) }
+                            .height(heroHeight)
+                            .background(Palette.Surface)
                     ) {
                         AsyncImage(
                             model = d.cover,
-                            contentDescription = d.title,
+                            contentDescription = "Sampul ${d.title}",
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize()
                         )
+                        // Scrim: gelap di atas (agar tombol terbaca) lalu menyatu ke Bg.
                         Box(
                             Modifier
                                 .fillMaxSize()
-                                .background(Palette.HeroScrim)
+                                .background(
+                                    Brush.verticalGradient(
+                                        0f to Color.Black.copy(alpha = 0.55f),
+                                        0.35f to Color.Transparent,
+                                        0.72f to Palette.Bg.copy(alpha = 0.75f),
+                                        1f to Palette.Bg
+                                    )
+                                )
                         )
-                        Box(
-                            Modifier
-                                .align(Alignment.Center)
-                                .size(64.dp)
-                                .clip(CircleShape)
-                                .background(Palette.Accent.copy(alpha = 0.92f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                Icons.Filled.PlayArrow,
-                                contentDescription = "Putar",
-                                tint = Color.White,
-                                modifier = Modifier.size(34.dp)
-                            )
-                        }
                         Column(
                             Modifier
                                 .align(Alignment.BottomStart)
-                                .padding(start = 16.dp, end = 16.dp, bottom = 14.dp)
+                                .padding(start = 20.dp, end = 20.dp, bottom = 6.dp)
                         ) {
                             Text(
                                 text = d.title,
-                                style = MaterialTheme.typography.headlineSmall,
-                                color = Color.White,
+                                style = MaterialTheme.typography.displaySmall,
+                                color = Palette.TextPrimary,
                                 maxLines = 3,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
 
+                    // ---- Chip metadata ----
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(start = 20.dp, end = 20.dp, top = 14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (id.isNotBlank()) {
+                            MetaChip(text = id.uppercase())
+                        }
+                        if (d.releaseDate.isNotBlank()) {
+                            MetaChip(text = d.releaseDate)
+                        }
+                        d.genres.take(2).forEach { g ->
+                            MetaChip(text = g.name, onClick = { onGenre(g.slug, g.name) })
+                        }
+                    }
+
+                    // ---- Deskripsi ringkas ----
+                    if (d.description.isNotBlank()) {
+                        Text(
+                            text = d.description,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Palette.TextMuted,
+                            maxLines = 5,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp)
+                        )
+                    }
+
+                    if (d.actresses.isNotEmpty()) {
+                        Text(
+                            text = d.actresses.joinToString(", "),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Palette.TextMuted,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp)
+                        )
+                    }
+
                     // ---- Aksi utama ----
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .padding(start = 16.dp, end = 16.dp, top = 16.dp),
+                            .padding(start = 20.dp, end = 20.dp, top = 18.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(
+                        Row(
                             Modifier
                                 .weight(1f)
-                                .height(50.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(
-                                    Brush.horizontalGradient(
-                                        listOf(Palette.Accent, Palette.AccentSoft)
-                                    )
-                                )
-                                .clickable { onPlay(id) },
-                            contentAlignment = Alignment.Center
+                                .heightIn(min = 52.dp)
+                                .clip(CircleShape)
+                                .background(Palette.TextPrimary)
+                                .clickable { onPlay(id) }
+                                .padding(horizontal = 22.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    Icons.Filled.PlayArrow,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                                Text(
-                                    "  Putar sekarang",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = Color.White
-                                )
-                            }
+                            Icon(
+                                Icons.Filled.PlayArrow,
+                                contentDescription = null,
+                                tint = Palette.Bg,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = "Tonton",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = Palette.Bg
+                            )
                         }
-                        Box(
+
+                        Row(
                             Modifier
-                                .size(50.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(Palette.SurfaceHigh)
+                                .heightIn(min = 52.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.08f))
+                                .border(1.dp, Palette.Outline, CircleShape)
                                 .clickable {
                                     vm.toggleFavorite(
                                         VideoItem(
@@ -181,105 +227,90 @@ fun DetailScreen(
                                         )
                                     )
                                     fav = !fav
-                                },
-                            contentAlignment = Alignment.Center
+                                }
+                                .padding(horizontal = 18.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
-                                if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                                contentDescription = "Favorit",
-                                tint = if (fav) Palette.Accent else Palette.TextMuted,
-                                modifier = Modifier.size(22.dp)
+                                if (fav) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
+                                contentDescription = if (fav) "Hapus dari simpanan" else "Simpan video",
+                                tint = if (fav) Palette.Accent else Palette.TextPrimary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = if (fav) "Tersimpan" else "Simpan",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = Palette.TextPrimary
                             )
                         }
                     }
 
-                    // ---- Metadata ----
-                    if (d.actresses.isNotEmpty()) {
-                        MetaRow(
-                            icon = Icons.Filled.Person,
-                            label = d.actresses.joinToString(", ")
+                    // ---- Mirip ini ----
+                    if (similar.isNotEmpty()) {
+                        SectionHeader(
+                            "Mirip ini",
+                            modifier = Modifier.padding(horizontal = 20.dp)
                         )
-                    }
-                    if (d.releaseDate.isNotBlank()) {
-                        MetaRow(icon = Icons.Filled.CalendarMonth, label = d.releaseDate)
-                    }
-
-                    if (d.genres.isNotEmpty()) {
-                        Row(
+                        Column(
                             Modifier
                                 .fillMaxWidth()
-                                .padding(start = 16.dp, end = 16.dp, top = 14.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                .padding(horizontal = 20.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            d.genres.take(3).forEach { g ->
-                                PillChip(text = g.name, onClick = { onGenre(g.slug, g.name) })
+                            similar.forEach { item ->
+                                VideoCard(item = item, onClick = { onPlay(item.id) })
                             }
                         }
                     }
 
-                    if (d.description.isNotBlank()) {
-                        SectionHeader(
-                            "Sinopsis",
-                            modifier = Modifier.padding(horizontal = 16.dp)
-                        )
-                        Text(
-                            text = d.description,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Palette.TextMuted,
-                            modifier = Modifier.padding(horizontal = 16.dp)
-                        )
-                    }
-
-                    Spacer(Modifier.height(28.dp))
+                    Spacer(Modifier.height(32.dp))
                 }
             }
         }
 
-        // ---- Tombol kembali mengapung ----
+        // ---- Tombol kembali glass 48dp ----
         Box(
             Modifier
                 .statusBarsPadding()
-                .padding(10.dp)
-                .size(40.dp)
+                .padding(12.dp)
+                .size(48.dp)
                 .clip(CircleShape)
-                .background(Color.Black.copy(alpha = 0.55f))
+                .background(Color.Black.copy(alpha = 0.45f))
+                .border(1.dp, Palette.Outline, CircleShape)
                 .clickable(onClick = onBack),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 Icons.AutoMirrored.Filled.ArrowBack,
                 contentDescription = "Kembali",
-                tint = Color.White,
-                modifier = Modifier.size(20.dp)
+                tint = Palette.TextPrimary,
+                modifier = Modifier.size(22.dp)
             )
         }
     }
 }
 
+/** Chip metadata kecil bergaya glass. */
 @Composable
-private fun MetaRow(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String
-) {
-    Row(
+private fun MetaChip(text: String, onClick: (() -> Unit)? = null) {
+    Box(
         Modifier
-            .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .heightIn(min = 32.dp)
+            .clip(RoundedCornerShape(50))
+            .background(Color.White.copy(alpha = 0.07f))
+            .border(1.dp, Palette.Outline, RoundedCornerShape(50))
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Icon(
-            icon,
-            contentDescription = null,
-            tint = Palette.TextMuted,
-            modifier = Modifier.size(15.dp)
-        )
         Text(
-            text = label,
-            style = MaterialTheme.typography.bodySmall,
+            text = text,
+            style = MaterialTheme.typography.labelMedium,
             color = Palette.TextMuted,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 8.dp)
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

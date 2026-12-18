@@ -8,6 +8,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -36,9 +38,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
@@ -83,6 +87,7 @@ fun PlayerScreen(vm: MainViewModel, id: String, onBack: () -> Unit) {
     LaunchedEffect(id) { vm.loadDetail(id) }
 
     val url = (state as? UiState.Ready)?.data?.streamUrl
+    val title = (state as? UiState.Ready)?.data?.title.orEmpty()
 
     val player = remember {
         ExoPlayer.Builder(context)
@@ -119,7 +124,55 @@ fun PlayerScreen(vm: MainViewModel, id: String, onBack: () -> Unit) {
             modifier = Modifier.fillMaxSize()
         )
 
-        IconButtonGlass(onBack = onBack)
+        // ---- Overlay kontrol atas: gradien gelap agar ikon & judul terbaca ----
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(150.dp)
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color.Black.copy(alpha = 0.85f),
+                        0.55f to Color.Black.copy(alpha = 0.35f),
+                        1f to Color.Transparent
+                    )
+                )
+        )
+
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(start = 12.dp, end = 16.dp, top = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.45f))
+                    .border(1.dp, Palette.Outline, CircleShape)
+                    .clickable(onClick = onBack),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Kembali",
+                    tint = Color.White,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+
+            if (title.isNotBlank()) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = Color.White,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(start = 12.dp)
+                )
+            }
+        }
 
         when (val s = state) {
             is UiState.Loading -> PlayerStatus(
@@ -146,42 +199,21 @@ fun PlayerScreen(vm: MainViewModel, id: String, onBack: () -> Unit) {
 }
 
 @Composable
-private fun IconButtonGlass(onBack: () -> Unit) {
-    Box(
-        Modifier
-            .statusBarsPadding()
-            .padding(10.dp)
-            .size(40.dp)
-            .clip(CircleShape)
-            .background(Color.Black.copy(alpha = 0.5f))
-            .clickable(onClick = onBack),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            Icons.AutoMirrored.Filled.ArrowBack,
-            contentDescription = "Kembali",
-            tint = Color.White,
-            modifier = Modifier.size(20.dp)
-        )
-    }
-}
-
-@Composable
-private fun BoxScopeStatus() = Unit
-
-@Composable
 private fun PlayerStatus(
     title: String,
     subtitle: String,
     loading: Boolean,
     onRetry: (() -> Unit)? = null
 ) {
-    val pulse = rememberInfiniteTransition(label = "pulse")
-    val alpha by pulse.animateFloat(
-        initialValue = 0.45f,
+    val transition = rememberInfiniteTransition(label = "player-pulse")
+    val pulse by transition.animateFloat(
+        initialValue = 0.55f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
-        label = "alpha"
+        animationSpec = infiniteRepeatable(
+            animation = tween(900),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "pulse"
     )
 
     Box(
@@ -191,8 +223,9 @@ private fun PlayerStatus(
         contentAlignment = Alignment.Center
     ) {
         Column(
+            Modifier.padding(horizontal = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(horizontal = 32.dp)
+            verticalArrangement = Arrangement.Center
         ) {
             if (loading) {
                 CircularProgressIndicator(
@@ -205,7 +238,7 @@ private fun PlayerStatus(
                     Icons.Filled.CloudOff,
                     contentDescription = null,
                     tint = Palette.AccentSoft,
-                    modifier = Modifier.size(34.dp)
+                    modifier = Modifier.size(34.dp).alpha(pulse)
                 )
             }
             Text(
