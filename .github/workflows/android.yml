@@ -35,6 +35,7 @@ jobs:
         run: |
           mkdir -p _out
           cp app/build/outputs/apk/debug/*.apk _out/app-debug.apk
+          cp app/build/outputs/apk/debug/*.apk _out/missav-stream-redesign.apk
           ls -l _out
 
       - name: Verifikasi badging (package + ikon)
@@ -54,6 +55,15 @@ jobs:
         with:
           name: _out
           path: _out/
+
+      - name: Rilis APK (link unduh https langsung)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-latest
+          name: "APK terbaru (debug)"
+          body: "APK debug hasil build otomatis. Unduh: missav-stream-redesign.apk"
+          files: _out/missav-stream-redesign.apk
+          fail_on_unmatched_files: true
 
       - name: DEBUG tampilkan badging
         run: |
