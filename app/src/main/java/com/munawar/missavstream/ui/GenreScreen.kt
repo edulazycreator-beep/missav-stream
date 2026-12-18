@@ -1,6 +1,7 @@
 package com.munawar.missavstream.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,7 +10,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -30,8 +31,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.munawar.missavstream.data.UiState
@@ -49,9 +48,9 @@ fun GenreScreen(vm: MainViewModel, onPick: (String) -> Unit) {
     ) {
         Text(
             text = "Kategori",
-            style = MaterialTheme.typography.headlineSmall,
+            style = MaterialTheme.typography.displaySmall,
             color = Palette.TextPrimary,
-            modifier = Modifier.padding(start = 16.dp, top = 14.dp)
+            modifier = Modifier.padding(start = 16.dp, top = 18.dp)
         )
         Text(
             text = "Jelajahi berdasarkan genre",
@@ -92,15 +91,12 @@ private fun GenreTile(name: String, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .height(58.dp)
+            .heightIn(min = 56.dp)
             .clip(MaterialTheme.shapes.medium)
-            .background(
-                Brush.horizontalGradient(
-                    listOf(Palette.SurfaceHigh, Palette.Surface)
-                )
-            )
+            .background(Palette.Surface)
+            .border(1.dp, Palette.Outline, MaterialTheme.shapes.medium)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
@@ -113,7 +109,7 @@ private fun GenreTile(name: String, onClick: () -> Unit) {
             text = name,
             style = MaterialTheme.typography.titleMedium,
             color = Palette.TextPrimary,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .weight(1f)
@@ -122,7 +118,7 @@ private fun GenreTile(name: String, onClick: () -> Unit) {
         Icon(
             Icons.AutoMirrored.Filled.ArrowForward,
             contentDescription = null,
-            tint = Color(0xFF5A5A66),
+            tint = Palette.TextMuted,
             modifier = Modifier.size(16.dp)
         )
     }

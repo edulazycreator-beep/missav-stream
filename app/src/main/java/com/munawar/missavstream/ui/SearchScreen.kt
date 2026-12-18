@@ -1,6 +1,7 @@
 package com.munawar.missavstream.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -69,32 +70,52 @@ fun SearchScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
     ) {
         Text(
             text = "Cari",
-            style = MaterialTheme.typography.headlineSmall,
+            style = MaterialTheme.typography.displaySmall,
             color = Palette.TextPrimary,
-            modifier = Modifier.padding(start = 16.dp, top = 14.dp, bottom = 12.dp)
+            modifier = Modifier.padding(start = 16.dp, top = 18.dp)
+        )
+        Text(
+            text = "Temukan judul, kode, atau aktris",
+            style = MaterialTheme.typography.bodySmall,
+            color = Palette.TextMuted,
+            modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 14.dp)
         )
 
         TextField(
             value = q,
             onValueChange = { q = it },
             placeholder = {
-                Text("Judul, kode, atau aktris", color = Palette.TextMuted)
+                Text(
+                    "Judul, kode, atau aktris",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Palette.TextMuted
+                )
             },
             singleLine = true,
             leadingIcon = {
-                Icon(Icons.Filled.Search, contentDescription = null, tint = Palette.TextMuted)
+                Icon(
+                    Icons.Filled.Search,
+                    contentDescription = null,
+                    tint = Palette.TextMuted,
+                    modifier = Modifier.size(20.dp)
+                )
             },
             trailingIcon = {
                 if (q.isNotEmpty()) {
                     IconButton(onClick = { q = "" }) {
-                        Icon(Icons.Filled.Close, contentDescription = "Hapus", tint = Palette.TextMuted)
+                        Icon(
+                            Icons.Filled.Close,
+                            contentDescription = "Hapus kata kunci",
+                            tint = Palette.TextMuted,
+                            modifier = Modifier.size(18.dp)
+                        )
                     }
                 }
             },
             shape = CircleShape,
             colors = TextFieldDefaults.colors(
-                focusedContainerColor = Palette.SurfaceHigh,
-                unfocusedContainerColor = Palette.SurfaceHigh,
+                focusedContainerColor = Color.Transparent,
+                unfocusedContainerColor = Color.Transparent,
                 focusedIndicatorColor = Color.Transparent,
                 unfocusedIndicatorColor = Color.Transparent,
                 focusedTextColor = Palette.TextPrimary,
@@ -106,18 +127,21 @@ fun SearchScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
+                .clip(CircleShape)
+                .background(Palette.Surface.copy(alpha = 0.7f))
+                .border(1.dp, Palette.Outline, CircleShape)
         )
 
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            items(SUGGESTIONS.size) { i ->
-                PillChip(text = SUGGESTIONS[i], onClick = { run(SUGGESTIONS[i]) })
-            }
-        }
-
         if (!searched) {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(SUGGESTIONS.size) { i ->
+                    PillChip(text = SUGGESTIONS[i], onClick = { run(SUGGESTIONS[i]) })
+                }
+            }
+
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -147,12 +171,12 @@ fun SearchScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
                     EmptyState(
                         icon = Icons.Filled.SearchOff,
                         title = "Tidak ada hasil",
-                        subtitle = "Coba kata kunci lain atau kode judul."
+                        subtitle = "Coba kata kunci lain atau periksa ejaan pencarianmu."
                     )
                 } else {
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(2),
-                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 28.dp),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 28.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalArrangement = Arrangement.spacedBy(18.dp),
                         modifier = Modifier.fillMaxSize()

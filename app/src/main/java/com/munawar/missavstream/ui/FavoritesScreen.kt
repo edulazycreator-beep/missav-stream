@@ -22,7 +22,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 @Composable
-fun FavoritesScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
+fun FavoritesScreen(
+    vm: MainViewModel,
+    onOpen: (String) -> Unit,
+    onExplore: () -> Unit = {}
+) {
     val favs by vm.favs.collectAsState()
 
     Column(
@@ -32,10 +36,10 @@ fun FavoritesScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
             .statusBarsPadding()
     ) {
         Text(
-            text = "Favorit",
-            style = MaterialTheme.typography.headlineSmall,
+            text = "Simpan",
+            style = MaterialTheme.typography.displaySmall,
             color = Palette.TextPrimary,
-            modifier = Modifier.padding(start = 16.dp, top = 14.dp)
+            modifier = Modifier.padding(start = 16.dp, top = 18.dp)
         )
         Text(
             text = if (favs.isEmpty()) "Koleksi pribadimu" else "${favs.size} judul tersimpan",
@@ -47,8 +51,10 @@ fun FavoritesScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
         if (favs.isEmpty()) {
             EmptyState(
                 icon = Icons.Filled.FavoriteBorder,
-                title = "Belum ada favorit",
-                subtitle = "Tekan ikon hati di halaman detail untuk menyimpan judul ke sini."
+                title = "Belum ada yang disimpan",
+                subtitle = "Tekan ikon hati di halaman detail untuk menyimpan judul ke sini.",
+                actionLabel = "Jelajahi",
+                onAction = onExplore
             )
         } else {
             LazyVerticalGrid(
@@ -59,7 +65,13 @@ fun FavoritesScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
                 modifier = Modifier.fillMaxSize()
             ) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    SectionHeader("Tersimpan")
+                    SectionHeader("Tersimpan") {
+                        Text(
+                            "${favs.size} judul",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Palette.TextMuted
+                        )
+                    }
                 }
                 items(favs, key = { it.id }) { item ->
                     VideoCard(item, onClick = { onOpen(item.id) })
