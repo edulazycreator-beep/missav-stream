@@ -69,9 +69,9 @@ private val TABS = listOf(
 @Composable
 fun HomeScreen(
     vm: MainViewModel,
-    onOpen: (String) -> Unit,
     onSearch: () -> Unit = {},
-    onGenres: () -> Unit = {}
+    onGenres: () -> Unit = {},
+    onOpen: (String) -> Unit
 ) {
     var tab by remember { mutableIntStateOf(0) }
     val state by vm.list.collectAsState()
