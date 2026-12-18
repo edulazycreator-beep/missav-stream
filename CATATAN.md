@@ -12,6 +12,10 @@ Aplikasi streaming MissAV (Kotlin + Compose + M3). Repo: edulazycreator-beep/mis
 ## Build
 - VPS: `gradle assembleDebug --console=plain` (repo tanpa gradlew).
 - GitHub Actions: workflow scaffold, artifact app-debug.
+- Rilis: tag `apk-latest` di-update tiap push (aset `missav-stream-redesign.apk`); cek dengan `gh api repos/.../releases/tags/apk-latest` — jangan pakai `gh release view` (bisa basi).
+
+## Pelajaran
+- 2026-12-18: poles Home — hero 0.66→0.52 layar, BrandBar pakai GlassIconButton (Tune) bukan chip teks, SectionHeader trailing ikon, teks hero widthIn(max=420). Build Actions hijau (run ccc2f1a).
 
 ## Keputusan
 - Cloudflare memblokir HTTP biasa (403) → HTML diambil lewat WebView, media lewat OkHttp (TLS fingerprint browser).
