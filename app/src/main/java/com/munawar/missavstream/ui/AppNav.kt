@@ -120,7 +120,12 @@ fun AppNav() {
             modifier = Modifier.padding(pad)
         ) {
             composable("home") {
-                HomeScreen(vm) { id -> nav.navigate("detail/$id") }
+                HomeScreen(
+                    vm = vm,
+                    onSearch = { nav.navigate("search") },
+                    onGenres = { nav.navigate("genres") },
+                    onOpen = { id -> nav.navigate("detail/$id") }
+                )
             }
             composable("search") {
                 SearchScreen(vm) { id -> nav.navigate("detail/$id") }
