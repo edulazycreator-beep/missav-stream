@@ -134,7 +134,11 @@ fun AppNav() {
                 GenreScreen(vm) { slug -> nav.navigate("genre/$slug") }
             }
             composable("favorites") {
-                FavoritesScreen(vm) { id -> nav.navigate("detail/$id") }
+                FavoritesScreen(
+                    vm = vm,
+                    onOpen = { id -> nav.navigate("detail/$id") },
+                    onExplore = { nav.navigate("home") }
+                )
             }
             composable(
                 "genre/{slug}",
