@@ -25,3 +25,5 @@ Aplikasi streaming MissAV (Kotlin + Compose + M3). Repo: edulazycreator-beep/mis
 - `curl`/`HttpURLConnection` 403 tapi OkHttp 200 → beda TLS fingerprint; jangan pakai DefaultHttpDataSource.
 - `gradlew` tidak ada di repo → pakai `gradle` global.
 - `runner__write_files` menulis ke `/work`, bukan `/work/<repo>` → salin dengan `cp` bila perlu.
+- `matchParentSize` adalah anggota `BoxScope`, bukan top-level → jangan import `androidx.compose.foundation.layout.matchParentSize` → hapus import, pakai langsung di dalam `Box`.
+- `shapes.small` kini `CircleShape` → komponen yang butuh sudut kecil harus pakai `RoundedCornerShape(10.dp)` eksplisit.
