@@ -25,7 +25,7 @@ import androidx.compose.ui.unit.dp
 fun FavoritesScreen(
     vm: MainViewModel,
     onOpen: (String) -> Unit,
-    onExplore: () -> Unit = {}
+    onExplore: () -> Unit
 ) {
     val favs by vm.favs.collectAsState()
 
