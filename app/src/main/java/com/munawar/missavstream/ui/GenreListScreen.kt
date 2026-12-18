@@ -77,8 +77,8 @@ fun GenreListScreen(
                 Modifier
                     .size(48.dp)
                     .clip(CircleShape)
-                    .background(Palette.Surface.copy(alpha = 0.7f))
-                    .border(1.dp, Palette.Outline, CircleShape)
+                    .background(Palette.GlassStrong)
+                    .border(1.dp, Palette.GlassBorder, CircleShape)
                     .clickable(role = Role.Button, onClick = onBack),
                 contentAlignment = Alignment.Center
             ) {

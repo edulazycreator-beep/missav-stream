@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,6 +18,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -64,6 +67,7 @@ fun DetailScreen(
 ) {
     val state by vm.detail.collectAsState()
     val listState by vm.list.collectAsState()
+    val homeState by vm.home.collectAsState()
     LaunchedEffect(id) { vm.loadDetail(id) }
     var fav by remember(id) { mutableStateOf(vm.isFavorite(id)) }
 
@@ -85,11 +89,14 @@ fun DetailScreen(
             }
             is UiState.Ready -> {
                 val d = s.data
-                val similar = (listState as? UiState.Ready)?.data
-                    ?.filter { it.id != id }
-                    ?.distinctBy { it.id }
+                val fromList = (listState as? UiState.Ready)?.data.orEmpty()
+                val fromHome = (homeState as? UiState.Ready)?.data?.rows
+                    ?.flatMap { it.items }
                     .orEmpty()
-                    .take(6)
+                val similar = (fromList + fromHome)
+                    .filter { it.id != id }
+                    .distinctBy { it.id }
+                    .take(8)
 
                 Column(
                     Modifier
@@ -251,16 +258,14 @@ fun DetailScreen(
                     if (similar.isNotEmpty()) {
                         SectionHeader(
                             "Mirip ini",
-                            modifier = Modifier.padding(horizontal = 20.dp)
+                            modifier = Modifier.padding(top = 8.dp)
                         )
-                        Column(
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 20.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 20.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            similar.forEach { item ->
-                                VideoCard(item = item, onClick = { onPlay(item.id) })
+                            items(similar, key = { it.id }) { item ->
+                                WideCard(item = item, onClick = { onPlay(item.id) })
                             }
                         }
                     }

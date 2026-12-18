@@ -10,6 +10,10 @@ data class VideoItem(
 
 data class Genre(val name: String, val slug: String)
 
+data class HomeSection(val title: String, val items: List<VideoItem>)
+
+data class HomeFeed(val hero: List<VideoItem>, val rows: List<HomeSection>)
+
 data class VideoDetail(
     val id: String,
     val title: String,

@@ -40,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -51,6 +52,7 @@ private val SUGGESTIONS = listOf("SSIS", "FC2", "Sub Indo", "VR", "4K", "Amateur
 fun SearchScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
     var q by remember { mutableStateOf("") }
     var searched by remember { mutableStateOf(false) }
+    var focused by remember { mutableStateOf(false) }
     val state by vm.list.collectAsState()
     val loadingMore by vm.loadingMore.collectAsState()
 
@@ -68,12 +70,33 @@ fun SearchScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
             .background(Palette.Bg)
             .statusBarsPadding()
     ) {
-        Text(
-            text = "Cari",
-            style = MaterialTheme.typography.displaySmall,
-            color = Palette.TextPrimary,
-            modifier = Modifier.padding(start = 16.dp, top = 18.dp)
-        )
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, top = 18.dp),
+            verticalAlignment = Alignment.Bottom
+        ) {
+            Text(
+                text = "Cari",
+                style = MaterialTheme.typography.displaySmall,
+                color = Palette.TextPrimary,
+                modifier = Modifier.weight(1f)
+            )
+            Box(
+                Modifier
+                    .padding(bottom = 8.dp)
+                    .clip(CircleShape)
+                    .background(Palette.Accent.copy(alpha = 0.14f))
+                    .border(1.dp, Palette.Accent.copy(alpha = 0.35f), CircleShape)
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
+            ) {
+                Text(
+                    "MISSAV",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Palette.AccentSoft
+                )
+            }
+        }
         Text(
             text = "Temukan judul, kode, atau aktris",
             style = MaterialTheme.typography.bodySmall,
@@ -128,8 +151,13 @@ fun SearchScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
                 .clip(CircleShape)
-                .background(Palette.Surface.copy(alpha = 0.7f))
-                .border(1.dp, Palette.Outline, CircleShape)
+                .background(Palette.GlassStrong)
+                .border(
+                    1.dp,
+                    if (focused) Palette.Accent.copy(alpha = 0.55f) else Palette.GlassBorder,
+                    CircleShape
+                )
+                .onFocusChanged { focused = it.isFocused }
         )
 
         if (!searched) {

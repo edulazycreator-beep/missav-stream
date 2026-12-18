@@ -1,6 +1,5 @@
 package com.munawar.missavstream.ui
 
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -17,12 +16,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
@@ -32,40 +31,35 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.munawar.missavstream.data.HomeFeed
+import com.munawar.missavstream.data.HomeSection
 import com.munawar.missavstream.data.UiState
 import com.munawar.missavstream.data.VideoItem
-import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.delay
 
-private val TABS = listOf(
-    "Baru" to "/en/new",
-    "Rilis" to "/en/release",
-    "Uncensored" to "/en/uncensored-leak",
-    "Sub Inggris" to "/en/english-subtitle",
-)
-
+/**
+ * Beranda sinematik: hero carousel penuh layar di puncak, lalu baris-baris
+ * poster horizontal. Semua konten dimuat lewat [MainViewModel.loadHome].
+ */
 @Composable
 fun HomeScreen(
     vm: MainViewModel,
@@ -73,181 +67,186 @@ fun HomeScreen(
     onGenres: () -> Unit = {},
     onOpen: (String) -> Unit
 ) {
-    var tab by remember { mutableIntStateOf(0) }
-    val state by vm.list.collectAsState()
-    val loadingMore by vm.loadingMore.collectAsState()
-    val gridState = rememberLazyGridState()
+    val state by vm.home.collectAsState()
 
-    // Animasi masuk: fade + geser 12dp, 250ms.
+    LaunchedEffect(Unit) { vm.loadHome() }
+
+    Box(Modifier.fillMaxSize().background(Palette.Bg)) {
+        when (val s = state) {
+            is UiState.Loading -> SkeletonRows(Modifier.statusBarsPadding())
+
+            is UiState.Error -> Box(Modifier.statusBarsPadding()) {
+                ErrorBox(s.message) { vm.loadHome() }
+            }
+
+            is UiState.Ready -> Feed(
+                feed = s.data,
+                vm = vm,
+                onSearch = onSearch,
+                onGenres = onGenres,
+                onOpen = onOpen
+            )
+        }
+    }
+}
+
+@Composable
+private fun Feed(
+    feed: HomeFeed,
+    vm: MainViewModel,
+    onSearch: () -> Unit,
+    onGenres: () -> Unit,
+    onOpen: (String) -> Unit
+) {
     var shown by remember { mutableStateOf(false) }
     val alpha by animateFloatAsState(
         targetValue = if (shown) 1f else 0f,
-        animationSpec = tween(250),
+        animationSpec = tween(260),
         label = "masukAlpha"
-    )
-    val slide by animateDpAsState(
-        targetValue = if (shown) 0.dp else 12.dp,
-        animationSpec = tween(250),
-        label = "masukGeser"
     )
     LaunchedEffect(Unit) { shown = true }
 
-    LaunchedEffect(tab) {
-        vm.loadList(TABS[tab].second)
-        gridState.scrollToItem(0)
-    }
+    val heroHeight = (LocalConfiguration.current.screenHeightDp * 0.66f).dp
 
-    LaunchedEffect(gridState) {
-        snapshotFlow { gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }
-            .distinctUntilChanged()
-            .collect { last ->
-                val total = gridState.layoutInfo.totalItemsCount
-                if (total > 0 && last >= total - 4) vm.loadMore()
-            }
-    }
-
-    val heroHeight = (LocalConfiguration.current.screenHeightDp * 0.62f).dp
-
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Palette.Bg)
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = 108.dp)
     ) {
-        when (val s = state) {
-            is UiState.Loading -> SkeletonGrid(Modifier.statusBarsPadding())
+        item(key = "hero") {
+            HeroCarousel(
+                items = feed.hero,
+                height = heroHeight,
+                alpha = alpha,
+                saved = { id -> vm.isFavorite(id) },
+                onOpen = onOpen,
+                onSave = { vm.toggleFavorite(it) },
+                onSearch = onSearch,
+                onGenres = onGenres
+            )
+        }
 
-            is UiState.Error -> Box(Modifier.statusBarsPadding()) {
-                ErrorBox(s.message) { vm.loadList(TABS[tab].second) }
+        items(feed.rows, key = { it.title }) { section ->
+            SectionRow(section = section, onOpen = onOpen)
+        }
+
+        if (feed.rows.isEmpty()) {
+            item {
+                EmptyState(
+                    icon = Icons.Filled.Movie,
+                    title = "Belum ada video",
+                    subtitle = "Coba muat ulang beranda.",
+                    actionLabel = "Muat ulang",
+                    onAction = { vm.loadHome() },
+                    modifier = Modifier.height(300.dp)
+                )
             }
+        }
+    }
+}
 
-            is UiState.Ready -> {
-                val hero = s.data.firstOrNull()
-                val rest = if (s.data.size > 1) s.data.drop(1) else emptyList()
+/** Satu baris tematik: judul + deretan poster yang bisa digeser. */
+@Composable
+private fun SectionRow(section: HomeSection, onOpen: (String) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(top = 26.dp)) {
+        SectionHeader(title = section.title)
+        LazyRow(
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            items(section.items, key = { it.id }) { item ->
+                PosterCard(item = item, onClick = { onOpen(item.id) })
+            }
+        }
+    }
+}
 
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(2),
-                    state = gridState,
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 28.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(18.dp),
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            this.alpha = alpha
-                            translationY = slide.toPx()
-                        }
-                ) {
-                    if (hero != null) {
-                        item(span = { GridItemSpan(maxLineSpan) }) {
-                            HeroBanner(
-                                item = hero,
-                                height = heroHeight,
-                                saved = vm.isFavorite(hero.id),
-                                onPlay = { onOpen(hero.id) },
-                                onSave = { vm.toggleFavorite(hero) },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = (-16).dp)
-                            )
-                        }
-                    }
+/** Hero carousel: gambar penuh, scrim bawah, aksi, dan penanda halaman. */
+@Composable
+private fun HeroCarousel(
+    items: List<VideoItem>,
+    height: androidx.compose.ui.unit.Dp,
+    alpha: Float,
+    saved: (String) -> Boolean,
+    onOpen: (String) -> Unit,
+    onSave: (VideoItem) -> Unit,
+    onSearch: () -> Unit,
+    onGenres: () -> Unit
+) {
+    val pager = rememberPagerState(pageCount = { items.size })
 
-                    item(span = { GridItemSpan(maxLineSpan) }) {
-                        BrandBar(onSearch = onSearch)
-                    }
+    // Geser otomatis tiap 7 detik selama pengguna tidak menyentuh.
+    if (items.size > 1) {
+        LaunchedEffect(pager.settledPage) {
+            delay(7000)
+            val next = (pager.settledPage + 1) % items.size
+            pager.animateScrollToPage(next)
+        }
+    }
 
-                    item(span = { GridItemSpan(maxLineSpan) }) {
-                        SectionHeader(
-                            title = "Kategori",
-                            actionLabel = "Lihat semua",
-                            onAction = onGenres
-                        )
-                    }
+    Box(Modifier.fillMaxWidth().height(height)) {
+        if (items.isEmpty()) {
+            Box(Modifier.fillMaxSize().background(Palette.HeroTint))
+        } else {
+            HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
+                HeroSlide(
+                    item = items[page],
+                    saved = saved(items[page].id),
+                    onPlay = { onOpen(items[page].id) },
+                    onSave = { onSave(items[page]) }
+                )
+            }
+        }
 
-                    item(span = { GridItemSpan(maxLineSpan) }) {
-                        LazyRow(
-                            contentPadding = PaddingValues(end = 4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.padding(bottom = 4.dp)
-                        ) {
-                            items(TABS.size) { i ->
-                                PillChip(
-                                    text = TABS[i].first,
-                                    selected = tab == i,
-                                    onClick = { tab = i }
-                                )
-                            }
-                        }
-                    }
+        // Scrim puncak agar status bar & bilah merek tetap terbaca.
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(170.dp)
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color(0xCC000000),
+                        0.6f to Color(0x55000000),
+                        1f to Color.Transparent
+                    )
+                )
+        )
 
-                    item(span = { GridItemSpan(maxLineSpan) }) {
-                        SectionHeader(
-                            title = "Terkini",
-                            trailing = {
-                                Text(
-                                    text = "${s.data.size} judul",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = Palette.TextMuted
-                                )
-                            }
-                        )
-                    }
+        BrandBar(
+            onSearch = onSearch,
+            onGenres = onGenres,
+            modifier = Modifier.align(Alignment.TopStart).statusBarsPadding()
+        )
 
-                    if (rest.isEmpty()) {
-                        item(span = { GridItemSpan(maxLineSpan) }) {
-                            EmptyState(
-                                icon = Icons.Filled.Movie,
-                                title = "Belum ada video",
-                                subtitle = "Coba muat ulang atau pilih kategori lain.",
-                                actionLabel = "Muat ulang",
-                                onAction = { vm.loadList(TABS[tab].second) },
-                                modifier = Modifier.height(280.dp)
-                            )
-                        }
-                    }
-
-                    items(rest, key = { it.id }) { item ->
-                        VideoCard(item, onClick = { onOpen(item.id) })
-                    }
-
-                    if (loadingMore) {
-                        item(span = { GridItemSpan(maxLineSpan) }) {
-                            Box(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 18.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(22.dp),
-                                    strokeWidth = 2.dp,
-                                    color = Palette.Accent
-                                )
-                            }
-                        }
-                    }
+        if (items.size > 1) {
+            Row(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 20.dp, bottom = 142.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                repeat(items.size) { i ->
+                    val active = pager.currentPage == i
+                    Box(
+                        Modifier
+                            .height(4.dp)
+                            .width(if (active) 20.dp else 6.dp)
+                            .clip(CircleShape)
+                            .background(if (active) Palette.Accent else Color.White.copy(alpha = 0.35f))
+                    )
                 }
             }
         }
     }
 }
 
-/** Hero sinematik full-bleed: poster cover, scrim dari bawah, aksi di dasar. */
 @Composable
-private fun HeroBanner(
+private fun HeroSlide(
     item: VideoItem,
-    height: androidx.compose.ui.unit.Dp,
     saved: Boolean,
     onPlay: () -> Unit,
-    onSave: () -> Unit,
-    modifier: Modifier = Modifier
+    onSave: () -> Unit
 ) {
-    Box(
-        modifier
-            .fillMaxWidth()
-            .height(height)
-            .background(Palette.SurfaceHigh)
-    ) {
+    Box(Modifier.fillMaxSize().background(Palette.SurfaceHigh)) {
         AsyncImage(
             model = item.thumb,
             contentDescription = item.title,
@@ -255,28 +254,14 @@ private fun HeroBanner(
             modifier = Modifier.fillMaxSize()
         )
 
-        // Scrim gelap di puncak agar status bar tetap terbaca.
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(130.dp)
-                .background(
-                    Brush.verticalGradient(
-                        0f to Color(0x99000000),
-                        1f to Color.Transparent
-                    )
-                )
-        )
-
-        // Scrim utama dari bawah menuju latar aplikasi.
         Box(
             Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
                         0f to Color.Transparent,
-                        0.45f to Color(0x8C000000),
-                        0.78f to Color(0xE6000000),
+                        0.42f to Color(0x99000000),
+                        0.75f to Color(0xEE000000),
                         1f to Palette.Bg
                     )
                 )
@@ -286,7 +271,7 @@ private fun HeroBanner(
             Modifier
                 .align(Alignment.BottomStart)
                 .fillMaxWidth()
-                .padding(20.dp)
+                .padding(start = 20.dp, end = 20.dp, bottom = 22.dp)
         ) {
             Text(
                 text = "SEDANG TAYANG",
@@ -357,13 +342,17 @@ private fun HeroBanner(
     }
 }
 
-/** Baris merek minimal: logo teks + aksi cari. */
+/** Baris merek minimal: titik aksen, nama aplikasi, chip kategori, dan cari. */
 @Composable
-private fun BrandBar(onSearch: () -> Unit) {
+private fun BrandBar(
+    onSearch: () -> Unit,
+    onGenres: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
-            .padding(top = 14.dp),
+            .padding(start = 16.dp, end = 12.dp, top = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
@@ -380,11 +369,26 @@ private fun BrandBar(onSearch: () -> Unit) {
                 .padding(start = 8.dp)
                 .weight(1f)
         )
-        IconButton(onClick = onSearch) {
-            Icon(
-                imageVector = Icons.Filled.Search,
-                contentDescription = "Cari video",
-                tint = Palette.TextMuted
+        GlassIconButton(
+            icon = Icons.Filled.Search,
+            contentDescription = "Cari video",
+            onClick = onSearch
+        )
+        Box(Modifier.width(8.dp))
+        Box(
+            Modifier
+                .height(38.dp)
+                .clip(CircleShape)
+                .background(Palette.Glass)
+                .border(1.dp, Palette.GlassBorder, CircleShape)
+                .clickable(onClick = onGenres)
+                .padding(horizontal = 14.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "Kategori",
+                style = MaterialTheme.typography.labelMedium,
+                color = Palette.TextPrimary
             )
         }
     }

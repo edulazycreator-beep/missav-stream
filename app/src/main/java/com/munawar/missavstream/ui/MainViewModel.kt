@@ -9,6 +9,8 @@ import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.AP
 import android.app.Application
 import com.munawar.missavstream.data.FavoritesStore
 import com.munawar.missavstream.data.Genre
+import com.munawar.missavstream.data.HomeFeed
+import com.munawar.missavstream.data.HomeSection
 import com.munawar.missavstream.data.MissavClient
 import com.munawar.missavstream.data.UiState
 import com.munawar.missavstream.data.VideoDetail
@@ -35,6 +37,11 @@ class MainViewModel(app: Application) : ViewModel() {
 
     private val _favs = MutableStateFlow(favorites.all())
     val favs: StateFlow<List<VideoItem>> = _favs.asStateFlow()
+
+    /** Beranda beranda beranda: hero + baris-baris tematik. */
+    private val _home = MutableStateFlow<UiState<HomeFeed>>(UiState.Loading)
+    val home: StateFlow<UiState<HomeFeed>> = _home.asStateFlow()
+    private var homeJob: Job? = null
 
     /** True selama halaman berikutnya sedang diambil (untuk spinner footer). */
     private val _loadingMore = MutableStateFlow(false)
@@ -87,6 +94,30 @@ class MainViewModel(app: Application) : ViewModel() {
         loadList(currentPath, reset = false)
     }
 
+    /**
+     * Muat beranda: satu permintaan per baris, berurutan (WebView dipakai bergantian).
+     * Baris pertama dipakai sebagai hero carousel.
+     */
+    fun loadHome() {
+        homeJob?.cancel()
+        _home.value = UiState.Loading
+        homeJob = viewModelScope.launch {
+            val sections = HOME_SECTIONS.map { (title, path) ->
+                title to runCatching { client.list(path) }.getOrElse { emptyList() }
+            }
+            val hero = sections.firstOrNull()?.second.orEmpty().take(5)
+            val rows = sections.mapNotNull { (title, items) ->
+                val clean = items.distinctBy { it.id }
+                if (clean.isEmpty()) null else HomeSection(title, clean.take(14))
+            }
+            _home.value = if (hero.isEmpty() && rows.isEmpty()) {
+                UiState.Error("Gagal memuat. Periksa koneksi lalu coba lagi.")
+            } else {
+                UiState.Ready(HomeFeed(hero, rows))
+            }
+        }
+    }
+
     fun loadDetail(id: String) {
         _detail.value = UiState.Loading
         viewModelScope.launch {
@@ -113,6 +144,13 @@ class MainViewModel(app: Application) : ViewModel() {
     }
 
     companion object {
+        private val HOME_SECTIONS = listOf(
+            "Baru" to "/en/new",
+            "Rilis terbaru" to "/en/release",
+            "Uncensored" to "/en/uncensored-leak",
+            "Sub Inggris" to "/en/english-subtitle"
+        )
+
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as Application
