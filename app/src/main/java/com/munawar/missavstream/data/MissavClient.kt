@@ -117,6 +117,22 @@ class MissavClient(private val context: Context) {
         return parseList(d)
     }
 
+    /** Halaman daftar + jumlah halaman total yang terbaca dari paginasi situs. */
+    suspend fun listPage(path: String): Pair<List<VideoItem>, Int> {
+        val d = doc(path) ?: return emptyList<VideoItem>() to 0
+        return parseList(d) to parseTotalPages(d)
+    }
+
+    /** Situs menulis paginasi sebagai "3 / 2000 Next"; ambil angka terbesarnya. */
+    private fun parseTotalPages(d: Document): Int {
+        val text = d.body()?.text().orEmpty()
+        val max = Regex("/\\s*(\\d{1,5})\\b")
+            .findAll(text)
+            .mapNotNull { it.groupValues[1].toIntOrNull() }
+            .maxOrNull() ?: 0
+        return max.coerceIn(0, 2000)
+    }
+
     private fun parseList(d: Document): List<VideoItem> {
         val out = mutableListOf<VideoItem>()
         for (card in d.select("div.thumbnail.group, div.thumbnail")) {

@@ -49,8 +49,13 @@ fun GenreListScreen(
 ) {
     val state by vm.list.collectAsState()
     val loadingMore by vm.loadingMore.collectAsState()
+    val page by vm.page.collectAsState()
+    val totalPages by vm.totalPages.collectAsState()
     val gridState = rememberLazyGridState()
     LaunchedEffect(slug) { vm.loadList("/en/genres/$slug") }
+
+    // Halaman berganti lewat paginasi -> kembali ke atas.
+    LaunchedEffect(page) { gridState.scrollToItem(0) }
 
     LaunchedEffect(gridState) {
         snapshotFlow {
@@ -145,6 +150,15 @@ fun GenreListScreen(
                                         color = Palette.Accent
                                     )
                                 }
+                            }
+                        }
+                        if (totalPages > 1) {
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                PagerBar(
+                                    page = page,
+                                    totalPages = totalPages,
+                                    onPage = { vm.goToPage(it) }
+                                )
                             }
                         }
                     }
