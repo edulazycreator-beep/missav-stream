@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -40,11 +41,12 @@ import androidx.navigation.navArgument
 
 private data class Tab(val route: String, val label: String, val icon: ImageVector)
 
-/** Hanya 3 tab di bar bawah; rute lain tetap ada di NavHost. */
+/** 4 tab di bar bawah; rute lain tetap ada di NavHost. */
 private val TABS = listOf(
     Tab("home", "Beranda", Icons.Filled.Home),
     Tab("search", "Cari", Icons.Filled.Search),
-    Tab("favorites", "Simpan", Icons.Filled.Bookmark)
+    Tab("favorites", "Simpan", Icons.Filled.Bookmark),
+    Tab("settings", "Atur", Icons.Filled.Tune)
 )
 
 @Composable
@@ -141,6 +143,9 @@ fun AppNav() {
                     onOpen = { id -> nav.navigate("detail/$id") },
                     onExplore = { nav.navigate("home") }
                 )
+            }
+            composable("settings") {
+                SettingsScreen(onBack = { nav.popBackStack() })
             }
             composable(
                 "genre/{slug}",

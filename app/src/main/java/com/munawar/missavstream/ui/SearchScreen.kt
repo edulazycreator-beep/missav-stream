@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -32,11 +33,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,6 +58,24 @@ fun SearchScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val state by vm.list.collectAsState()
     val loadingMore by vm.loadingMore.collectAsState()
+    val page by vm.page.collectAsState()
+    val totalPages by vm.totalPages.collectAsState()
+    val gridState = rememberLazyGridState()
+
+    // Gulir ke ujung = halaman berikutnya (tetap didukung walau ada paginasi bernomor).
+    LaunchedEffect(gridState) {
+        snapshotFlow {
+            val info = gridState.layoutInfo
+            (info.visibleItemsInfo.lastOrNull()?.index ?: 0) to info.totalItemsCount
+        }.collect { (last, total) ->
+            if (total > 0 && last >= total - 4) vm.loadMore()
+        }
+    }
+
+    // Halaman berganti -> kembali ke atas supaya hasil baru terbaca dari awal.
+    LaunchedEffect(page) {
+        if (searched) gridState.scrollToItem(0)
+    }
 
     fun run(key: String = q) {
         val k = key.trim()
@@ -204,6 +225,7 @@ fun SearchScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
                 } else {
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(2),
+                        state = gridState,
                         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 28.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalArrangement = Arrangement.spacedBy(18.dp),
@@ -235,6 +257,15 @@ fun SearchScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
                                         color = Palette.Accent
                                     )
                                 }
+                            }
+                        }
+                        if (totalPages > 1) {
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                PagerBar(
+                                    page = page,
+                                    totalPages = totalPages,
+                                    onPage = { vm.goToPage(it) }
+                                )
                             }
                         }
                     }

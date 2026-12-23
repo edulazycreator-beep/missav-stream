@@ -82,6 +82,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
@@ -207,6 +210,25 @@ fun PlayerScreen(vm: MainViewModel, id: String, onBack: () -> Unit) {
     DisposableEffect(Unit) {
         activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         onDispose { activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+    }
+
+    // Selama di pemutar: bilah status & navigasi disembunyikan (imersif).
+    // Saat keluar: bilah dikembalikan dan orientasi direset supaya layar
+    // sebelumnya tidak ikut miring (bug orientasi setelah menutup pemutar).
+    DisposableEffect(Unit) {
+        val act = activity
+        val controller = act?.let {
+            WindowCompat.getInsetsController(it.window, it.window.decorView)
+        }
+        controller?.let {
+            it.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            it.hide(WindowInsetsCompat.Type.systemBars())
+        }
+        onDispose {
+            controller?.show(WindowInsetsCompat.Type.systemBars())
+            act?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
     }
 
     LaunchedEffect(Unit) {

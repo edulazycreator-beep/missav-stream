@@ -47,33 +47,47 @@ class MainViewModel(app: Application) : ViewModel() {
     private val _loadingMore = MutableStateFlow(false)
     val loadingMore: StateFlow<Boolean> = _loadingMore.asStateFlow()
 
-    var page = 1
-        private set
+    /** Halaman yang sedang tampil (1-based) — untuk penanda paginasi. */
+    private val _page = MutableStateFlow(1)
+    val page: StateFlow<Int> = _page.asStateFlow()
+
+    /** Jumlah halaman yang dilaporkan situs; 0 = belum diketahui. */
+    private val _totalPages = MutableStateFlow(0)
+    val totalPages: StateFlow<Int> = _totalPages.asStateFlow()
+
     private var currentPath = ""
     private var listJob: Job? = null
     private var loadingMoreFlag = false
     private var endReached = false
 
+    private fun pageUrl(path: String, page: Int): String = when {
+        page <= 1 -> path
+        path.contains("?") -> "$path&page=$page"
+        else -> "$path?page=$page"
+    }
+
     fun loadList(path: String, reset: Boolean = true) {
         if (reset) {
             listJob?.cancel()
-            page = 1
+            _page.value = 1
             currentPath = path
             loadingMoreFlag = false
             endReached = false
             _loadingMore.value = false
             _list.value = UiState.Loading
         }
+        val target = _page.value
         listJob = viewModelScope.launch {
-            val p = if (page > 1) "$path?page=$page" else path
-            val items = runCatching { client.list(p) }.getOrElse { emptyList() }
+            val res = runCatching { client.listPage(pageUrl(path, target)) }.getOrNull()
+            val items = res?.first.orEmpty()
+            if (res != null && res.second > 0) _totalPages.value = res.second
             if (items.isEmpty()) {
-                if (page == 1) {
+                if (target == 1) {
                     _list.value = UiState.Error("Gagal memuat. Periksa koneksi lalu coba lagi.")
                 } else {
                     // Halaman terakhir sudah habis: jangan minta lagi.
                     endReached = true
-                    page -= 1
+                    _page.value = target - 1
                 }
             } else {
                 val prev = (_list.value as? UiState.Ready)?.data.orEmpty()
@@ -90,8 +104,23 @@ class MainViewModel(app: Application) : ViewModel() {
         if (_list.value !is UiState.Ready) return
         loadingMoreFlag = true
         _loadingMore.value = true
-        page += 1
+        _page.value += 1
         loadList(currentPath, reset = false)
+    }
+
+    /** Lompat ke nomor halaman tertentu (paginasi bernomor). */
+    fun goToPage(page: Int) {
+        if (currentPath.isBlank()) return
+        val total = _totalPages.value
+        val target = if (total > 0) page.coerceIn(1, total) else page.coerceAtLeast(1)
+        if (target == _page.value && _list.value is UiState.Ready) return
+        listJob?.cancel()
+        _page.value = target
+        endReached = false
+        loadingMoreFlag = false
+        _loadingMore.value = false
+        _list.value = UiState.Loading
+        loadList(currentPath, reset = true)
     }
 
     /**
