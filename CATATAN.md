@@ -39,3 +39,12 @@ Aplikasi streaming MissAV (Kotlin + Compose + M3). Repo: edulazycreator-beep/mis
 - Ikon status bar gelap di tema gelap → set `isAppearanceLightStatusBars = false` + bar transparan; jangan andalkan `themes.xml` saja.
 - `Unresolved reference 'R'` di Theme.kt → import `com.munawar.missavstream.R`.
 - `edit_file` gagal karena `old_text` tak persis → baca ulang file dulu (riwayat lama bisa terpadatkan).
+
+## 2026-12-23 — Redesain lanjutan (tema, paginasi, Pengaturan)
+- Tema gelap/terang: `ui/ThemeController.kt` (StateFlow) + `Prefs.themeMode`, `Palette` token dinamis, `MainActivity` pasang edge-to-edge sesuai mode.
+- Font: Sora (judul) + Manrope (isi) di `res/font`; Plus Jakarta Sans dihapus. Nama file font wajib huruf kecil.
+- Paginasi bernomor: `MissavClient.listPage()` + `parseTotalPages()`, `MainViewModel.goToPage/page/totalPages`, komponen `PagerBar` di `ui/Paging.kt`; infinite scroll tetap ada.
+- Pemutar: kontrol sendiri (play/pause, seek ±10 dtk, slider, kecepatan, kunci, layar penuh), rute `player` tanpa bar bawah.
+- Layar baru `ui/SettingsScreen.kt`: mode tampilan + alamat situs; tab "Atur" di bar bawah (`AppNav.kt`).
+- PUSH: token `GH_TOKEN` milik `wartamimi` hanya READ di repo `edulazycreator-beep/missav-stream` (403). Solusi: fork `wartamimi/missav-stream` → push ke fork → PR ke repo asal (PR #1). Rilis APK darurat di fork: https://github.com/wartamimi/missav-stream/releases/download/apk-latest/missav-stream-redesign.apk
+- `gh release upload --clobber` di repo asal gagal 404 (aset lama tak bisa dihapus dengan izin read) → upload ke fork.
